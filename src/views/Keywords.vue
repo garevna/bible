@@ -1,6 +1,5 @@
 <template>
   <div class="page mx-auto" style="max-width: 760px">
-    <MineTabs />
     <div class="d-flex align-center flex-wrap ga-2 mb-6">
       <PickerDialog
         icon="$addKeyword"
@@ -90,7 +89,6 @@ import { storeToRefs } from 'pinia'
 
 import ButtonTooltip from '@/components/ButtonTooltip.vue'
 import DeleteLinkedButton from '@/components/DeleteLinkedButton.vue'
-import MineTabs from '@/components/MineTabs.vue'
 import CreateNote from '@/components/notes/CreateNote.vue'
 import Note from '@/components/notes/Note.vue'
 import AddVerses from '@/components/selectors/AddVerses.vue'

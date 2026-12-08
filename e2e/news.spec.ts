@@ -166,17 +166,21 @@ test('the ones who publish take a post out of the news', async ({ page }) => {
   expect(removed).toEqual(['n2'])
 })
 
-test('«Моє»: the notes, the keywords and the topics under one button, the last one opened again', async ({
-  page
-}) => {
+test('«Моє»: the notes, the keywords and the topics pop up above it, each its own page', async ({ page }) => {
   await openBible(page)
   await signInLocally(page)
   const mine = footer(page).getByRole('button', { name: 'Моє' })
-  await mine.click()
-  await page.locator('.mine-tabs').getByRole('tab', { name: 'Теми' }).click()
-  await expect(page.getByRole('button', { name: 'Нова тема' })).toBeVisible()
+  const dial = page.locator('.mine-dial')
 
-  await footer(page).getByRole('button', { name: 'Біблія' }).click()
   await mine.click()
-  await expect(page.locator('.mine-tabs .app-tab--active')).toHaveText('Теми')
+  await expect(dial.getByRole('button')).toHaveText(['Нотатки', 'Ключові слова', 'Теми'])
+  await dial.getByRole('button', { name: 'Теми' }).click()
+  await expect(page.getByRole('button', { name: 'Нова тема' })).toBeVisible()
+  // closed by the choice; the page has no tabs of «Моє», the footer keeps «Моє» lit
+  await expect(dial.getByRole('button', { name: 'Теми' })).toBeHidden()
+  await expect(mine).toHaveClass(/v-btn--active/)
+
+  await mine.click()
+  await dial.getByRole('button', { name: 'Нотатки' }).click()
+  await expect(page.getByRole('button', { name: 'Нова нотатка' })).toBeVisible()
 })

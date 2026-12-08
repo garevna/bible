@@ -1,6 +1,5 @@
 <template>
   <div class="page mx-auto" style="max-width: 960px">
-    <MineTabs />
     <div class="d-flex align-center flex-wrap ga-2">
       <CreateNote
         :label="text.newNote"
@@ -51,7 +50,6 @@ import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import ControlsView from '@/components/ControlsView.vue'
-import MineTabs from '@/components/MineTabs.vue'
 import NotesFilterOptions from '@/components/NotesFilterOptions.vue'
 import CreateNote from '@/components/notes/CreateNote.vue'
 import Note from '@/components/notes/Note.vue'

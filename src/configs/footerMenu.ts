@@ -10,14 +10,14 @@ export interface FooterMenuItem {
   label?: string
 }
 
-/** «Моє»: the pages of the user's own notes, keywords and topics, switched by the tabs on top of them */
+/** «Моє»: the pages of the user's own notes, keywords and topics, popping up above its button */
 export const minePages: Page[] = ['notes', 'keywords', 'topics']
 
 export const footerMenu: FooterMenuItem[] = [
   { icon: '$bible', value: 'bible', component: 'Home', menu: 'bible' },
   // the posts of the channel: the first page of a signed in user
   { icon: '$news', value: 'news', component: 'News', menu: 'news' },
-  // «Моє» opens the one of the three seen last (see MineTabs)
+  // «Моє»: a click shows its three pages above it (see AppFooter); it stays lit on each of them
   { icon: '$mine', value: 'notes', component: 'Notes', menu: 'notes', label: 'mine' },
   { icon: '', value: 'keywords', component: 'Keywords', menu: 'notes' },
   { icon: '', value: 'topics', component: 'Topics', menu: 'notes' },

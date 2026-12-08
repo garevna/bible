@@ -97,8 +97,7 @@ test.describe('creating keywords, topics and notes', () => {
     ])
 
     // a note with the keyword
-    // the tab of the keyword, not the one of «Моє» above it
-    await page.locator('.v-tabs:not(.mine-tabs)').getByRole('tab', { name: 'Нотатки' }).click()
+    await page.getByRole('tab', { name: 'Нотатки' }).click()
     await page.getByRole('button', { name: 'Нова нотатка' }).click()
     await dialog(page).getByRole('textbox').first().fill('Про блаженства')
     await dialog(page).getByRole('button', { name: 'Зберегти' }).click()

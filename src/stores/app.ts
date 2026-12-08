@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
-import { footerMenu, minePages } from '@/configs'
+import { footerMenu } from '@/configs'
 import type { Page } from '@/types'
 
 import { useContentStore } from './content'
@@ -68,8 +68,6 @@ export const useAppStore = defineStore('app', () => {
 
   async function setPage(value: Page) {
     localStorage.setItem('page', value)
-    // «Моє» opens the one of its pages seen last
-    if (minePages.includes(value)) localStorage.setItem('mine-page', value)
     await initPage(value)
   }
 
