@@ -27,7 +27,8 @@
 
     <User :compact="compact" />
 
-    <template v-if="!user.signed">
+    <!-- not while the session is being restored: the button would flash for a moment before the avatar -->
+    <template v-if="!user.signed && !user.restoring">
       <v-tooltip :text="header.signIn">
         <template #activator="{ props }">
           <v-btn

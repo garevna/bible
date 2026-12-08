@@ -77,13 +77,28 @@ export const useAppStore = defineStore('app', () => {
     const user = useUserStore()
     const content = useContentStore()
 
-    await user.initUser()
+    // The Bible is in IndexedDB and is shown without waiting for the network. Signing in goes on
+    // meanwhile: it asks the servers of Firebase, which took seconds on a slow connection and
+    // longer offline, while the screen stayed empty.
+    user.restoreSettings()
+    const signingIn = user.initUser().catch((error) => console.error(error))
 
     content.initOptions()
+    const translation = user.translation
     await content.initContent()
 
+    // the other pages are for signed in users: they wait for the sign in
     const stored = localStorage.getItem('page') as Page | null
-    await initPage(user.signed && stored && pages.includes(stored) ? stored : 'bible')
+    const userPage = stored && stored !== 'bible' && pages.includes(stored) ? stored : null
+    if (!userPage) await initPage('bible')
+
+    await signingIn
+
+    // the profile keeps the translation chosen on another device
+    if (user.translation !== translation) await content.initContent()
+    if (userPage) await initPage(user.signed ? userPage : 'bible')
+    // the highlights of the signed in user, and the text of another translation
+    else if (user.signed || user.translation !== translation) await content.getChapterContent()
   }
 
   return {

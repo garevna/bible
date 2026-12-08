@@ -65,6 +65,8 @@ export const useUserStore = defineStore('user', () => {
   const email = ref<string | null>(null)
 
   const signed = computed(() => Boolean(uid.value))
+  /** the session is being restored at the start: whether someone is signed in is not known yet */
+  const restoring = ref(true)
   /** photo of the user, or '' when there is none (the old default picture and NO_PHOTO count as none) */
   const avatar = computed(() =>
     userPhoto.value && userPhoto.value !== defaultAvatar && userPhoto.value !== NO_PHOTO
@@ -113,15 +115,22 @@ export const useUserStore = defineStore('user', () => {
     if (signed.value) localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...profile(), uid: uid.value }))
   }
 
+  /** The profile this device saved for the user, if any */
+  function cachedProfile(userUid: string): Profile | null {
+    try {
+      const cached = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null')
+      return cached?.uid === userUid ? cached : null
+    } catch {
+      return null
+    }
+  }
+
   /** Profile from Firestore, or the one saved locally when offline */
   async function loadProfile(userUid: string): Promise<Profile | null> {
     const remote = await useFirebaseStore()
       .getProfile(userUid)
       .catch(() => null)
-    if (remote) return remote
-
-    const cached = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null')
-    return cached?.uid === userUid ? cached : null
+    return remote ?? cachedProfile(userUid)
   }
 
   /** Profile for a new account: what the sign up form or the Google account gives */
@@ -158,32 +167,43 @@ export const useUserStore = defineStore('user', () => {
     })
   }
 
-  /** Restores the Firebase Auth session, if any */
-  async function initUser() {
+  /** Language and translation this device remembers: known at once, without the network */
+  function restoreSettings() {
     lang.value = (localStorage.getItem('lang') as Lang | null) || 'ua'
     translation.value = localStorage.getItem('translation') || defaultTranslation
 
     // the old session format (encrypted credentials) is not used any more
     ;['SI', 'avatar', 'location'].forEach((key) => localStorage.removeItem(key))
+  }
 
-    const firebase = useFirebaseStore()
-    const authUser = await firebase.waitForAuth()
-    if (!authUser) return
+  /**
+   * Restores the Firebase Auth session, if any. It takes the network: Firebase checks the session
+   * on its server, then the profile comes from Firestore (offline, Firestore gives up only after
+   * some seconds), so the Bible does not wait for it (see app.init)
+   */
+  async function initUser() {
+    try {
+      const firebase = useFirebaseStore()
+      const authUser = await firebase.waitForAuth()
+      if (!authUser) return
 
-    const remote = await firebase.getProfile(authUser.uid).catch(() => null)
-    const userProfile = remote ?? (await loadProfile(authUser.uid)) ?? newProfile(authUser)
-    setUser({
-      lang: lang.value,
-      translation: translation.value,
-      ...userProfile,
-      avatar: photoOf(userProfile.avatar, authUser),
-      uid: authUser.uid,
-      email: authUser.email
-    })
-    updateLocalStorage()
+      const remote = await firebase.getProfile(authUser.uid).catch(() => null)
+      const userProfile = remote ?? cachedProfile(authUser.uid) ?? newProfile(authUser)
+      setUser({
+        lang: lang.value,
+        translation: translation.value,
+        ...userProfile,
+        avatar: photoOf(userProfile.avatar, authUser),
+        uid: authUser.uid,
+        email: authUser.email
+      })
+      updateLocalStorage()
 
-    // notes, topics, keywords, highlights changed on another device: this one gets them
-    if (remote && firebase.changedElsewhere(remote)) await firebase.read(remote.dataVersion)
+      // notes, topics, keywords, highlights changed on another device: this one gets them
+      if (remote && firebase.changedElsewhere(remote)) await firebase.read(remote.dataVersion)
+    } finally {
+      restoring.value = false
+    }
   }
 
   async function run(action: () => Promise<{ user: AuthUser; isNew: boolean }>, data?: Profile) {
@@ -266,10 +286,12 @@ export const useUserStore = defineStore('user', () => {
     uid,
     email,
     signed,
+    restoring,
     avatar,
     initials,
     displayName,
     setUser,
+    restoreSettings,
     initUser,
     signIn,
     signInWithGoogle,
