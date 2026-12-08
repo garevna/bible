@@ -65,7 +65,12 @@ jobs:
           path: test-results
           retention-days: 7
 
-  deploy:
+  # GitHub Pages: built and uploaded in one job, published in the next. In one job
+  # deploy-pages looks the artifact up a moment after the upload and sometimes
+  # does not see it yet ("No artifacts named github-pages were found",
+  # actions/deploy-pages#451). Apart, a failed publish is re-run alone
+  # ("Re-run failed jobs"), without a second upload that would break the lookup.
+  build-pages:
     # only the main branch is published, after the checks pass
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: check
@@ -75,11 +80,6 @@ jobs:
     permissions:
       contents: read
       pages: write
-      id-token: write
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +106,31 @@ jobs:
         with:
           path: dist
 
+  deploy:
+    needs: build-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+
+    steps:
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      # the lookup of the artifact may still lag: once more, a little later
+      - name: Wait before the second attempt
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
   deploy-domain:
