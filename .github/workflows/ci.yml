@@ -148,6 +148,8 @@ jobs:
         env:
           BASE_PATH: /
 
+      # kcc-portal is only the name of the Pages project inside Cloudflare; the site is
+      # served on kcc-bible.pp.ua, attached to that project as its custom domain
       - name: Deploy to Cloudflare Pages
         if: env.CLOUDFLARE_API_TOKEN != ''
-        run: pnpm --filter bible-worker exec wrangler pages deploy ../dist --project-name kcc-bible --branch main
+        run: pnpm --filter bible-worker exec wrangler pages deploy ../dist --project-name kcc-portal --branch main

@@ -64,7 +64,10 @@ pnpm dev
 | ----------------------------------------------------------- | ----------------------------------------------------- |
 | [garevna.github.io/bible](https://garevna.github.io/bible/) | GitHub Pages, job `deploy` (`BASE_PATH=/bible/`)      |
 | [kcc-bible.pp.ua](https://kcc-bible.pp.ua/)                 | Cloudflare Pages, job `deploy-domain` (`BASE_PATH=/`) |
-| [kcc-bible.pages.dev](https://kcc-bible.pages.dev/)         | той самий проєкт Cloudflare Pages (`kcc-bible`)       |
+
+Проєкт Cloudflare Pages називається `kcc-portal` (службова адреса `kcc-portal-13n.pages.dev`);
+домен `kcc-bible.pp.ua` прив'язаний до нього. Назва проєкту — лише внутрішнє ім'я в Cloudflare,
+на адресу сайту вона не впливає.
 
 Якщо домен «відвалиться», GitHub Pages працює далі: це окремий сайт, без переспрямування на домен.
 
@@ -72,13 +75,14 @@ pnpm dev
 
 1. Домен у Cloudflare: cloudflare.com > Add a domain > `kcc-bible.pp.ua` (Free), і в панелі
    реєстратора (nic.ua) замінити DNS-сервери на два, які дасть Cloudflare.
-2. Cloudflare > Workers & Pages > `kcc-bible` > Custom domains: додати `kcc-bible.pp.ua`
+2. Cloudflare > Workers & Pages > `kcc-portal` > Custom domains: додати `kcc-bible.pp.ua`
    (і, за бажання, `www.kcc-bible.pp.ua`).
 3. API-токен Cloudflare (My Profile > API Tokens > Create Token > Custom: Account · Cloudflare Pages · Edit)
-   — секрет репозиторію `CLOUDFLARE_API_TOKEN` (GitHub > Settings > Secrets and variables > Actions > Secrets).
-   Змінна `CLOUDFLARE_ACCOUNT_ID` уже задана. Поки токена немає, `deploy-domain` пропускається.
+   — секрет репозиторію `CLOUDFLARE_API_TOKEN` (GitHub > Settings > Secrets and variables > Actions > Secrets),
+   і змінна `CLOUDFLARE_ACCOUNT_ID` (там само, вкладка Variables) — id того ж акаунта.
+   Поки токена немає, `deploy-domain` пропускається.
 4. Firebase console > Authentication > Settings > Authorized domains: `kcc-bible.pp.ua`
-   (і `kcc-bible.pages.dev`) — для входу через Google.
+   і `www.kcc-bible.pp.ua` — для входу через Google. Службові адреси `*.pages.dev` туди не додавати.
 
 Адреси сайту дозволені й у worker (`ALLOWED_ORIGINS` у `worker/wrangler.toml`).
 
