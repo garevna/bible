@@ -56,6 +56,12 @@ export async function signInLocally(page: Page) {
   await expect(page.locator('.line-actions').first()).toBeVisible()
 }
 
+/** «Моє» in the footer, then one of its pages by its tab: 'Нотатки', 'Ключові слова' or 'Теми' */
+export async function openMine(page: Page, tab: string) {
+  await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Моє' }).click()
+  await page.locator('.mine-tabs').getByRole('tab', { name: tab }).click()
+}
+
 /** The topmost open dialog */
 export const dialog = (page: Page) => page.locator('.v-overlay--active.v-dialog > .v-overlay__content').last()
 

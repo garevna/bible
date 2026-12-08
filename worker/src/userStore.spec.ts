@@ -1,42 +1,11 @@
-/// <reference types="node" />
-// the test runs in Node (the SQLite of Node stands for D1); the worker itself knows no Node
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
+import { sqliteD1 as withTables } from './sqliteD1'
 import { getUser, listUsers, touchUser, type UsersStore } from './users'
 import { d1Users, deleteExpiredUserKeys, dualUsers, moveUsers, usersStore } from './userStore'
 
-/** D1 over the SQLite of Node: the same SQL, the calls the stores use */
-function sqliteD1(withTable = true): D1Database {
-  const db = new DatabaseSync(':memory:')
-  if (withTable) db.exec(readFileSync(join(import.meta.dirname, '../migrations/0016_user_store.sql'), 'utf8'))
-  // D1 binds ?1 wherever it stands; the SQLite of Node takes the values in the order of the marks
-  const prepared = (sql: string, params: unknown[]) => {
-    const order: number[] = []
-    const text = sql.replace(/\?(\d+)/g, (_, index) => (order.push(Number(index) - 1), '?'))
-    const values = (order.length ? order.map((index) => params[index]) : params) as never[]
-    return { query: db.prepare(text), values }
-  }
-  const statement = (sql: string, params: unknown[] = []) => ({
-    bind: (...values: unknown[]) => statement(sql, values),
-    first: async () => {
-      const { query, values } = prepared(sql, params)
-      return query.get(...values) ?? null
-    },
-    all: async () => {
-      const { query, values } = prepared(sql, params)
-      return { results: query.all(...values) }
-    },
-    run: async () => {
-      const { query, values } = prepared(sql, params)
-      query.run(...values)
-      return { success: true }
-    }
-  })
-  return { prepare: (sql: string) => statement(sql) } as unknown as D1Database
-}
+/** D1 with the table of the users, or (false) before the migration */
+const sqliteD1 = (withTable = true) => withTables(withTable ? ['0016_user_store.sql'] : [])
 
 /** KV in memory: values, metadata and the time a key goes (s) */
 function memoryKV(): UsersStore & {

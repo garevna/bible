@@ -68,6 +68,7 @@ import {
   type HomeGroup
 } from './groups'
 import { d1Posts, type PostsStore, type PostTask, type Submission } from './posts'
+import { d1News, type NewsItem, type NewsStore } from './news'
 import { getMaterialKinds, isYouTube, parseMaterialKinds, setMaterialKinds, videoOf } from './materialKinds'
 import { approversOf, getForwards, reviewersOf, setForwards } from './approvals'
 import { getHandovers, parseUntil, renameHandover, setHandovers, type Handovers } from './handovers'
@@ -165,7 +166,10 @@ import {
  *   POST   /posts                   { kind, post, approverUid?, taskId? }: sent for publication
  *   POST   /posts/upload            { image }: a picture kept in the private channel of the pictures (Telegram)
  *   POST   /posts/storage           the private channel of the pictures, found among the updates of the bot     publish
- *   GET    /files/:id               the bytes of a picture kept in Telegram
+ *   GET    /files/:id               the bytes of a picture kept in Telegram (the servants; a picture of the news: everyone)
+ *   GET    /news                    «Новини»: the days with news, and when the last one was published
+ *   GET    /news/:day               the news of a day ('YYYY-MM-DD')
+ *   DELETE /news/:id                taken out of the news (the channel keeps it)                publish
  *   POST   /posts/:id/approve       its approver
  *   POST   /posts/:id/return        { comment }: its approver, or the ones who publish
  *   POST   /posts/:id/publish       { image? }: an approved post goes to the channel             publish
@@ -223,6 +227,8 @@ export interface Deps {
   topics?: TopicsStore
   /** the archive of the pictures kept in Telegram; D1 when not given */
   pictures?: PicturesStore
+  /** «Новини»: what went to the channel; D1 when not given */
+  news?: NewsStore
   now?: () => number
 }
 
@@ -264,6 +270,8 @@ const ROUTES = [
   /^(GET|POST) \/posts$/,
   /^POST \/posts\/(upload|storage)$/,
   /^GET \/files\/[^/]+$/,
+  /^GET \/news(\/\d{4}-\d{2}-\d{2})?$/,
+  /^DELETE \/news\/[\w-]+$/,
   /^GET \/pictures$/,
   /^POST \/pictures\/import$/,
   /^DELETE \/pictures\/[^/]+$/,
@@ -314,6 +322,24 @@ const rightsFor = (
   uid: string,
   handovers: Handovers = {}
 ): Rights => effectiveRights(rightsOf(roles, roleId), ministryRightsOf(ministryRoles, uid, handovers))
+
+/**
+ * What went to the Telegram channel goes to «Новини» as well: a copy of the post as it was published.
+ * The channel has it already, so a failure here is logged and does not fail the publishing.
+ */
+async function toNews(env: Env, deps: Deps, item: Omit<NewsItem, 'id' | 'publishedAt' | 'day'>) {
+  const now = deps.now?.() ?? Date.now()
+  try {
+    await (deps.news ?? d1News(env.DB)).add({
+      ...item,
+      id: crypto.randomUUID(),
+      publishedAt: now,
+      day: localDay(now)
+    })
+  } catch (error) {
+    console.error('news: not kept', error)
+  }
+}
 
 /**
  * A notice of the app from the user to some people, and the same in Telegram for the linked ones
@@ -1009,8 +1035,21 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
     if (route === 'POST /telegram/preview') return json({ messages, caption })
     try {
       const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_CHAT_ID: chatId } = env
-      if (post.image && caption !== null) await sendPhoto(token, chatId, post.image, caption, deps.fetcher)
+      const fileId =
+        post.image && caption !== null
+          ? await sendPhoto(token, chatId, post.image, caption, deps.fetcher)
+          : null
       const sent = await sendMessages(token, chatId, messages, deps.fetcher)
+      // «Новини»: the picture as Telegram keeps it now (not the bytes the app sent)
+      const { image: _sent, ...text } = post
+      await toNews(env, deps, {
+        // a note is published without a title (see the Notes page)
+        kind: post.title ? 'topic' : 'note',
+        title: post.title,
+        post: fileId ? { ...text, image: `tg:${fileId}` } : text,
+        authorName: nameOf(me),
+        publishedBy: nameOf(me)
+      })
       // the app says where the post went
       const channel = await chatTitle(token, chatId, env.USERS, deps.fetcher)
       return json({ sent: sent + (post.image ? 1 : 0), channel })
@@ -1020,22 +1059,58 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
     }
   }
 
-  // a picture kept in Telegram: its bytes, for the servants who see the posts
+  // a picture kept in Telegram: its bytes, for the servants who see the posts; a picture of the news,
+  // for everyone who signed in
   if (route.startsWith('GET /files/')) {
-    if (!serves(roles, roleId)) return json({ error: 'forbidden' }, 403)
-    const response = await storedPhoto(
-      env.TELEGRAM_BOT_TOKEN,
-      decodeURIComponent(pathname.slice('/files/'.length)),
-      deps.fetcher
-    ).catch(() => null)
-    if (!response?.ok) return json({ error: 'not-found' }, 404)
+    const image = decodeURIComponent(pathname.slice('/files/'.length))
+    const news = deps.news ?? d1News(env.DB)
+    if (!serves(roles, roleId) && !(await news.hasImage(image).catch(() => false)))
+      return json({ error: 'forbidden' }, 403)
+    // a file of Telegram never changes: kept at the edge of Cloudflare, Telegram is asked once
+    const edge = typeof caches === 'undefined' ? null : caches.default
+    const key = new Request(`https://files.cache/${encodeURIComponent(image)}`)
+    let response = (await edge?.match(key)) ?? null
+    if (!response) {
+      const fetched = await storedPhoto(env.TELEGRAM_BOT_TOKEN, image, deps.fetcher).catch(() => null)
+      if (!fetched?.ok) return json({ error: 'not-found' }, 404)
+      response = new Response(await fetched.arrayBuffer(), {
+        headers: {
+          'content-type': fetched.headers.get('content-type') ?? 'image/jpeg',
+          'cache-control': 'public, max-age=31536000, immutable'
+        }
+      })
+      await edge?.put(key, response.clone())
+    }
     return new Response(response.body, {
       headers: {
         'content-type': response.headers.get('content-type') ?? 'image/jpeg',
-        'cache-control': 'private, max-age=86400',
+        // the browser keeps it a year (the app asks with the token, so it stays the user's)
+        'cache-control': 'private, max-age=31536000, immutable',
         ...cors
       }
     })
+  }
+
+  // «Новини»: everyone who signed in reads them; the ones who publish take one out
+  if (pathname.startsWith('/news')) {
+    const news = deps.news ?? d1News(env.DB)
+    if (route === 'GET /news') {
+      // since: when the user last read them (ms), the app shows how many are new
+      const since = Number(new URL(request.url).searchParams.get('since') ?? '')
+      return json({
+        // about a year of days with news: the app shows them as a strip of dates
+        days: await news.days(400),
+        latestAt: await news.latest(),
+        unread: Number.isFinite(since) && since > 0 ? await news.countSince(since) : null
+      })
+    }
+    const day = pathname.match(/^\/news\/(\d{4}-\d{2}-\d{2})$/)?.[1]
+    if (day) return json({ items: await news.ofDay(day) })
+    if (!rights.publish) return json({ error: 'forbidden' }, 403)
+    const id = pathname.slice('/news/'.length)
+    if (!(await news.get(id))) return json({ error: 'not-found' }, 404)
+    await news.remove(id)
+    return json({ removed: id })
   }
 
   // the archive of the pictures: seen by the servants, removed by the one who kept it or the publishers
@@ -1377,7 +1452,10 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
       const kept = image ? await keep(image) : item.post.image
       const post = { ...item.post, ...(kept ? { image: kept } : {}) }
       const caption = post.image ? titleBlock(post) : null
-      if (post.image && caption !== null) await sendPhoto(token, chatId, post.image, caption, deps.fetcher)
+      const fileId =
+        post.image && caption !== null
+          ? await sendPhoto(token, chatId, post.image, caption, deps.fetcher)
+          : null
       const messages = formatTopic(post)
       if (messages.length) await sendMessages(token, chatId, messages, deps.fetcher)
       const published: Submission = {
@@ -1388,6 +1466,16 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
         publishedBy: nameOf(me)
       }
       await store.putSubmission(published)
+      // without the private channel the picture is still the bytes of the device: the news take the
+      // picture as Telegram keeps it now
+      const { image: _sent, ...text } = post
+      await toNews(env, deps, {
+        kind: item.kind,
+        title: item.title,
+        post: post.image?.startsWith('tg:') ? post : fileId ? { ...text, image: `tg:${fileId}` } : text,
+        authorName: item.authorName,
+        publishedBy: nameOf(me)
+      })
       // the picture chosen is used: published with the post
       if (picture)
         await store.putSubmission({

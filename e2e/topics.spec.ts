@@ -1,11 +1,21 @@
-import { dialog, dragTo, expect, openBible, readRecord, signInLocally, test, withStores } from './fixtures'
+import {
+  dialog,
+  dragTo,
+  expect,
+  openBible,
+  openMine,
+  readRecord,
+  signInLocally,
+  test,
+  withStores
+} from './fixtures'
 
 test('topic: notes and verses are reordered by drag and drop and saved', async ({ page }) => {
   await openBible(page)
   await signInLocally(page)
 
   // create the topic in the UI
-  await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Теми' }).click()
+  await openMine(page, 'Теми')
   await page.getByRole('button', { name: 'Нова тема' }).click()
   await dialog(page).locator('input').fill('Родовід')
   await dialog(page).getByRole('button', { name: 'Додати', exact: true }).click()
@@ -67,7 +77,7 @@ test('topics can be renamed', async ({ page }) => {
   await signInLocally(page)
   await withStores(page, (stores) => stores.topics.createTopic('Стара назва'))
 
-  await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Теми' }).click()
+  await openMine(page, 'Теми')
   await page.getByRole('button', { name: 'Перейменувати тему' }).click()
   const input = page.locator('.topic-row input')
   await input.fill('Нова назва')

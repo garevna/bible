@@ -43,6 +43,10 @@ const iconAliases = {
   main: 'mdi-menu',
   notes: 'mdi-note-edit-outline',
   note: 'mdi-note',
+  /** «Новини»: the posts of the channel in the app */
+  news: 'mdi-newspaper-variant-outline',
+  /** «Моє»: the notes, the keywords and the topics of the user */
+  mine: 'mdi-bookmark-multiple-outline',
   /** link a verse, topic or keyword to a note or verse (the + on a frame) */
   link: 'mdi-plus-circle-outline',
   /** unlink it */

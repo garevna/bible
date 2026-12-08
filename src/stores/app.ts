@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
-import { footerMenu } from '@/configs'
+import { footerMenu, minePages } from '@/configs'
 import type { Page } from '@/types'
 
 import { useContentStore } from './content'
@@ -9,8 +9,6 @@ import { useKeywordsStore } from './keywords'
 import { useNotesStore } from './notes'
 import { useTopicsStore } from './topics'
 import { useUserStore } from './user'
-
-const pages = footerMenu.map((item) => item.value)
 
 export const useAppStore = defineStore('app', () => {
   const viewportWidth = ref(window.innerWidth)
@@ -70,6 +68,8 @@ export const useAppStore = defineStore('app', () => {
 
   async function setPage(value: Page) {
     localStorage.setItem('page', value)
+    // «Моє» opens the one of its pages seen last
+    if (minePages.includes(value)) localStorage.setItem('mine-page', value)
     await initPage(value)
   }
 
@@ -87,16 +87,16 @@ export const useAppStore = defineStore('app', () => {
     const translation = user.translation
     await content.initContent()
 
-    // the other pages are for signed in users: they wait for the sign in
-    const stored = localStorage.getItem('page') as Page | null
-    const userPage = stored && stored !== 'bible' && pages.includes(stored) ? stored : null
-    if (!userPage) await initPage('bible')
+    // Someone signed in on this device: «Новини» first (the ones kept on the device at once, the new
+    // ones once signed in). A guest: the Bible.
+    await initPage(user.signedBefore() ? 'news' : 'bible')
 
     await signingIn
 
     // the profile keeps the translation chosen on another device
     if (user.translation !== translation) await content.initContent()
-    if (userPage) await initPage(user.signed ? userPage : 'bible')
+    // signed out meanwhile (on another device, or the session ended): the Bible
+    if (!user.signed && page.value !== 'bible') await initPage('bible')
     // the highlights of the signed in user, and the text of another translation
     else if (user.signed || user.translation !== translation) await content.getChapterContent()
   }

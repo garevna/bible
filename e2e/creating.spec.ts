@@ -1,4 +1,14 @@
-import { dialog, expect, openBible, readRecord, signInLocally, test, verse, withStores } from './fixtures'
+import {
+  dialog,
+  expect,
+  openBible,
+  openMine,
+  readRecord,
+  signInLocally,
+  test,
+  verse,
+  withStores
+} from './fixtures'
 
 test.describe('creating keywords, topics and notes', () => {
   test.beforeEach(async ({ page }) => {
@@ -43,7 +53,7 @@ test.describe('creating keywords, topics and notes', () => {
   })
 
   test('a note without verses is created on the Notes page and shown at once', async ({ page }) => {
-    await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Нотатки' }).click()
+    await openMine(page, 'Нотатки')
     await expect(page.getByText('Умови пошуку не визначені')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Нова нотатка' }).click()
@@ -57,7 +67,7 @@ test.describe('creating keywords, topics and notes', () => {
   })
 
   test('the Keywords page creates a keyword and adds verses and notes to it', async ({ page }) => {
-    await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Ключові слова' }).click()
+    await openMine(page, 'Ключові слова')
 
     await page.getByRole('button', { name: 'Нове ключове слово' }).click()
     await dialog(page).locator('input').fill('блаженство')
@@ -87,7 +97,8 @@ test.describe('creating keywords, topics and notes', () => {
     ])
 
     // a note with the keyword
-    await page.getByRole('tab', { name: 'Нотатки' }).click()
+    // the tab of the keyword, not the one of «Моє» above it
+    await page.locator('.v-tabs:not(.mine-tabs)').getByRole('tab', { name: 'Нотатки' }).click()
     await page.getByRole('button', { name: 'Нова нотатка' }).click()
     await dialog(page).getByRole('textbox').first().fill('Про блаженства')
     await dialog(page).getByRole('button', { name: 'Зберегти' }).click()

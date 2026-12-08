@@ -23,6 +23,7 @@ import AppFooter from '@/components/AppFooter.vue'
 import AppHeader from '@/components/AppHeader.vue'
 import { useVerseLinks } from '@/composables/useVerseLinks'
 import { useAppStore } from '@/stores/app'
+import { useNewsStore } from '@/stores/news'
 import { useUserStore } from '@/stores/user'
 import { useTranslationAccess } from '@/composables/useTranslations'
 import { useWorkerStore } from '@/stores/worker'
@@ -35,6 +36,7 @@ const StatusGrantedDialog = defineAsyncComponent(() => import('@/components/user
 
 const views = {
   Home: defineAsyncComponent(() => import('@/views/Home.vue')),
+  News: defineAsyncComponent(() => import('@/views/News.vue')),
   Keywords: defineAsyncComponent(() => import('@/views/Keywords.vue')),
   Notes: defineAsyncComponent(() => import('@/views/Notes.vue')),
   Topics: defineAsyncComponent(() => import('@/views/Topics.vue')),
@@ -78,6 +80,7 @@ watch(
 
 /** a minister sees the schedule of ministries first, once a session (the rights come from the worker a bit later) */
 const worker = useWorkerStore()
+const news = useNewsStore()
 // the translations that need a permission are for some people only
 useTranslationAccess()
 
@@ -92,6 +95,11 @@ watch(
       return
     }
     if (app.page === 'bible') app.setPage('calendar')
+    // the news are the first page: new ones stay in front, the calendar comes when there are none
+    else if (app.page === 'news')
+      news.whenLoaded().then(() => {
+        if (app.page === 'news' && !news.unread) app.setPage('calendar')
+      })
   }
 )
 

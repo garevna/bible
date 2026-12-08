@@ -1,4 +1,4 @@
-import { dialog, expect, openBible, readRecord, signInLocally, test, verse } from './fixtures'
+import { dialog, expect, openBible, openMine, readRecord, signInLocally, test, verse } from './fixtures'
 
 const verseId = '1.000.000.001'
 
@@ -87,7 +87,7 @@ test.describe('signed in: verse details, notes and keywords', () => {
     await dialog(page).getByRole('textbox').first().fill('Нотатка зі сторінки')
     await dialog(page).getByRole('button', { name: 'Зберегти' }).click()
 
-    await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Нотатки' }).click()
+    await openMine(page, 'Нотатки')
     const note = page.locator('.note', { hasText: 'Нотатка зі сторінки' })
     await expect(note).toBeVisible()
 
@@ -106,7 +106,7 @@ test.describe('signed in: verse details, notes and keywords', () => {
     await dialog(page).locator('input').press('Enter')
     await dialog(page).getByRole('button', { name: 'Додати', exact: true }).click()
 
-    await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Ключові слова' }).click()
+    await openMine(page, 'Ключові слова')
     await page.locator('.v-expansion-panel-title', { hasText: 'покоління' }).click()
     await expect(page.locator('.v-expansion-panel-text .link-to-verse')).toHaveText(
       '(Куліш, Євангелия від сьв. Маттея 1:2)'

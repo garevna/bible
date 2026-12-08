@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { isOwner, verifyIdToken, type AuthUser } from './auth'
 import { handle, type Env } from './index'
 import { memoryStore as memoryMessages } from './messages'
+import { memoryNews } from './news'
 import { memorySchedule } from './schedule'
 import { webhookSecret } from './serviceBot'
 import type { UserView, UsersStore } from './users'
@@ -65,6 +66,7 @@ function setup() {
   const used: Record<string, number> = {}
   const older: Picture[] = []
   const pictures = memoryPictures(used, older)
+  const news = memoryNews()
   const clock = { now: Date.now() }
   const env: Env = {
     TELEGRAM_BOT_TOKEN: 'TOKEN',
@@ -101,13 +103,14 @@ function setup() {
         posts,
         topics,
         pictures,
+        news,
         now: () => clock.now
       }
     )
     const answer = (await response.json().catch(() => null)) as Answer
     return { status: response.status, body: answer, headers: response.headers }
   }
-  return { call, fetcher, env, clock, messages, schedule, posts, used, older }
+  return { call, fetcher, env, clock, messages, schedule, posts, used, older, news }
 }
 
 const topic = { title: 'Тема', items: [{ kind: 'verse', text: 'Вірш', ref: 'Від Матвія 1:1' }] }
@@ -696,6 +699,82 @@ describe('the posts of the channel', () => {
     const methods = fetcher.mock.calls.map(([url]) => String(url).split('/').at(-1))
     expect(methods).toEqual(expect.arrayContaining(['sendPhoto', 'sendMessage']))
     expect(await told('musician-uid', 'опубліковано в каналі')).toBe(true)
+  })
+
+  it('«Новини»: what went to the channel, by days, for everyone who signed in, with its picture', async () => {
+    const { call, fetcher, clock, news } = await church()
+    // Telegram: the photo sent comes back with the id of its file; the file is given by it
+    fetcher.mockImplementation(async (url: unknown) => {
+      const method = String(url).split('/').at(-1)
+      if (method === 'sendPhoto')
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            result: { message_id: 7, photo: [{ file_id: 'small-id' }, { file_id: 'photo-file-id' }] }
+          })
+        )
+      if (method === 'getFile')
+        return new Response(JSON.stringify({ ok: true, result: { file_path: 'photos/1.jpg' } }))
+      if (String(url).includes('/file/bot'))
+        return new Response('JPEG', { headers: { 'content-type': 'image/jpeg' } })
+      return new Response('{"ok":true}')
+    })
+
+    // nothing yet; guests do not read them
+    expect((await call('GET', '/news', 'reader')).body).toEqual({ days: [], latestAt: null, unread: null })
+    expect((await call('GET', '/news')).status).toBe(401)
+
+    // a post sent, approved and published with a picture of the device
+    const sent = await call('POST', '/posts', 'musician', {
+      kind: 'note',
+      post: note,
+      approverUid: 'pastor-uid'
+    })
+    const id = (sent.body.submission as { id: string }).id
+    await call('POST', `/posts/${id}/approve`, 'pastor', {})
+    clock.now = Date.parse('2026-12-08T10:00:00Z')
+    await call('POST', `/posts/${id}/publish`, 'leader', { image: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' })
+    // a topic published straight from the Topics page, a day later
+    clock.now = Date.parse('2026-12-09T08:00:00Z')
+    await call('POST', '/telegram/publish', 'leader', topic)
+
+    const list = (await call('GET', '/news?since=' + Date.parse('2026-12-08T12:00:00Z'), 'reader')).body
+    expect(list).toEqual({
+      days: [
+        { day: '2026-12-09', count: 1 },
+        { day: '2026-12-08', count: 1 }
+      ],
+      latestAt: Date.parse('2026-12-09T08:00:00Z'),
+      unread: 1
+    })
+    const [first] = (await call('GET', '/news/2026-12-08', 'reader')).body.items as {
+      id: string
+      post: { image?: string; items: unknown[] }
+    }[]
+    // a copy of the post as it went, the picture as Telegram keeps it (not the bytes of the device)
+    expect(first).toMatchObject({
+      kind: 'note',
+      title: 'Слово на тиждень',
+      authorName: 'Музикант',
+      publishedBy: 'Лідер'
+    })
+    expect(first!.post).toEqual({ ...note, image: 'tg:photo-file-id' })
+    expect((await call('GET', '/news/2026-12-09', 'reader')).body.items).toMatchObject([
+      { kind: 'topic', title: 'Тема', post: topic }
+    ])
+
+    // its picture: for a reader too; another picture is the servants' only
+    const picture = await call('GET', '/files/tg%3Aphoto-file-id', 'reader')
+    expect(picture.status).toBe(200)
+    expect(picture.headers.get('cache-control')).toContain('immutable')
+    expect((await call('GET', '/files/tg%3Aother-id', 'reader')).status).toBe(403)
+    expect((await call('GET', '/files/tg%3Aother-id', 'musician')).status).toBe(200)
+
+    // the ones who publish take one out (the channel keeps it)
+    expect((await call('DELETE', `/news/${first!.id}`, 'reader')).status).toBe(403)
+    expect((await call('DELETE', `/news/${first!.id}`, 'leader')).body).toEqual({ removed: first!.id })
+    expect(news.items.map((item) => item.day)).toEqual(['2026-12-09'])
+    expect((await call('DELETE', `/news/${first!.id}`, 'leader')).status).toBe(404)
   })
 
   it('the archive of the pictures: what is known of them; removed from the channel too', async () => {

@@ -6,15 +6,23 @@ export interface FooterMenuItem {
   component: string
   /** footer item that stays highlighted while this page is open */
   menu: Page
+  /** the name of the footer item, when it is not the name of the page (a key of the texts of the pages) */
+  label?: string
 }
+
+/** «Моє»: the pages of the user's own notes, keywords and topics, switched by the tabs on top of them */
+export const minePages: Page[] = ['notes', 'keywords', 'topics']
 
 export const footerMenu: FooterMenuItem[] = [
   { icon: '$bible', value: 'bible', component: 'Home', menu: 'bible' },
-  { icon: '$notes', value: 'notes', component: 'Notes', menu: 'notes' },
-  { icon: '$keywords', value: 'keywords', component: 'Keywords', menu: 'keywords' },
-  { icon: '$topics', value: 'topics', component: 'Topics', menu: 'topics' },
+  // the posts of the channel: the first page of a signed in user
+  { icon: '$news', value: 'news', component: 'News', menu: 'news' },
+  // «Моє» opens the one of the three seen last (see MineTabs)
+  { icon: '$mine', value: 'notes', component: 'Notes', menu: 'notes', label: 'mine' },
+  { icon: '', value: 'keywords', component: 'Keywords', menu: 'notes' },
+  { icon: '', value: 'topics', component: 'Topics', menu: 'notes' },
+  { icon: '', value: 'topic', component: 'Topic', menu: 'notes' },
   { icon: '$search', value: 'search', component: 'Search', menu: 'search' },
-  { icon: '', value: 'topic', component: 'Topic', menu: 'topics' },
   // opened from the header, administrators only
   { icon: '', value: 'admin', component: 'Admin', menu: 'admin' },
   // opened from the header, ministers only

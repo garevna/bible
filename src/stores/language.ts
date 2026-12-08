@@ -32,6 +32,7 @@ export const useLanguageStore = defineStore('language', () => {
     keywords: section('keywords'),
     messages: section('messages'),
     nestedDraggable: section('nestedDraggable'),
+    news: section('news'),
     notes: section('notes'),
     pages: section('pages'),
     posts: section('posts'),

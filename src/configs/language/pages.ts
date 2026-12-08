@@ -24,6 +24,16 @@ export const pages = {
     ru: 'Библия',
     en: 'Bible'
   },
+  news: {
+    ua: 'Новини',
+    ru: 'Новости',
+    en: 'News'
+  },
+  mine: {
+    ua: 'Моє',
+    ru: 'Моё',
+    en: 'Mine'
+  },
   notes: {
     ua: 'Нотатки',
     ru: 'Заметки',

@@ -25,7 +25,7 @@ test('a phone turned on its side and back: the page fits the screen, the header 
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(375)
   }
-  await expect(footer).toContainText('Нотатки')
+  await expect(footer).toContainText('Новини')
   expect((await header.boundingBox())!.height).toBe(65)
   // the chapters of a book: as many as fit
   expect(await widths(page)).toEqual({ screen: 375, page: 375 })
@@ -33,7 +33,7 @@ test('a phone turned on its side and back: the page fits the screen, the header 
 
   await page.setViewportSize({ width: 812, height: 375 })
   await expect.poll(async () => (await header.boundingBox())!.height).toBe(49)
-  await expect(footer).not.toContainText('Нотатки')
+  await expect(footer).not.toContainText('Новини')
   expect(await widths(page)).toEqual({ screen: 812, page: 812 })
   expect(await page.evaluate(() => innerWidth)).toBe(812)
 

@@ -6,6 +6,7 @@ import { header } from './header'
 import { keywords } from './keywords'
 import { messages } from './messages'
 import { nestedDraggable } from './nestedDraggable'
+import { news } from './news'
 import { notes } from './notes'
 import { pages } from './pages'
 import { posts } from './posts'
@@ -26,6 +27,7 @@ export const languages = {
   keywords,
   messages,
   nestedDraggable,
+  news,
   notes,
   pages,
   posts,

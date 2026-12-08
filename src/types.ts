@@ -97,7 +97,17 @@ export interface User extends Profile {
 }
 
 export type Page =
-  'bible' | 'notes' | 'keywords' | 'topics' | 'topic' | 'search' | 'admin' | 'messages' | 'calendar' | 'posts'
+  | 'bible'
+  | 'news'
+  | 'notes'
+  | 'keywords'
+  | 'topics'
+  | 'topic'
+  | 'search'
+  | 'admin'
+  | 'messages'
+  | 'calendar'
+  | 'posts'
 
 export interface MenuItem {
   value: string

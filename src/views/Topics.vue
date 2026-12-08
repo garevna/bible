@@ -1,5 +1,6 @@
 <template>
   <div class="page mx-auto" style="max-width: 640px">
+    <MineTabs />
     <div class="d-flex mb-6">
       <CreateTopic />
     </div>
@@ -58,6 +59,7 @@ import { storeToRefs } from 'pinia'
 
 import ButtonTooltip from '@/components/ButtonTooltip.vue'
 import DeleteLinkedButton from '@/components/DeleteLinkedButton.vue'
+import MineTabs from '@/components/MineTabs.vue'
 import CreateTopic from '@/components/topics/CreateTopic.vue'
 import { useLanguageStore } from '@/stores/language'
 import { useTopicsStore } from '@/stores/topics'

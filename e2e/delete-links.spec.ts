@@ -1,4 +1,4 @@
-import { dialog, expect, openBible, readRecord, signInLocally, test, withStores } from './fixtures'
+import { dialog, expect, openBible, openMine, readRecord, signInLocally, test, withStores } from './fixtures'
 
 test('deleting a topic or keyword warns about linked notes and unlinks them', async ({ page }) => {
   await openBible(page)
@@ -12,13 +12,13 @@ test('deleting a topic or keyword warns about linked notes and unlinks them', as
     return (await stores.notes.saveCurrentNote())._id as string
   })
 
-  await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Теми' }).click()
+  await openMine(page, 'Теми')
   await page.getByRole('button', { name: 'Видалити тему', exact: true }).click()
   await expect(dialog(page)).toContainText('Посилання на «Тема для видалення» є в нотатках: 1')
   await dialog(page).getByRole('button', { name: 'Видалити' }).click()
   await expect(page.locator('.topic-row')).toHaveCount(0)
 
-  await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Ключові слова' }).click()
+  await openMine(page, 'Ключові слова')
   await page.getByRole('button', { name: 'Видалити ключове слово', exact: true }).click()
   await expect(dialog(page)).toContainText('Посилання на «#слово» є в нотатках: 1')
   await dialog(page).getByRole('button', { name: 'Видалити' }).click()
@@ -35,7 +35,7 @@ test('cancel keeps the topic', async ({ page }) => {
   await signInLocally(page)
   await withStores(page, (stores) => stores.topics.createTopic('Залишиться'))
 
-  await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Теми' }).click()
+  await openMine(page, 'Теми')
   await page.getByRole('button', { name: 'Видалити тему', exact: true }).click()
   await expect(dialog(page)).toContainText('Видалити «Залишиться»?')
   await dialog(page).getByRole('button', { name: 'Скасувати' }).click()

@@ -167,6 +167,9 @@ export const useUserStore = defineStore('user', () => {
     })
   }
 
+  /** someone signed in on this device and did not sign out: known at once, without the network */
+  const signedBefore = () => Boolean(localStorage.getItem(PROFILE_KEY))
+
   /** Language and translation this device remembers: known at once, without the network */
   function restoreSettings() {
     lang.value = (localStorage.getItem('lang') as Lang | null) || 'ua'
@@ -292,6 +295,7 @@ export const useUserStore = defineStore('user', () => {
     displayName,
     setUser,
     restoreSettings,
+    signedBefore,
     initUser,
     signIn,
     signInWithGoogle,
