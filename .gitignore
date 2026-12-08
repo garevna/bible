@@ -39,3 +39,9 @@ firebase-debug.log
 # Cloudflare Worker: local secrets and wrangler state
 .dev.vars
 .wrangler
+
+# real secret values: an inventory lives in secrets.example.json, the
+# values live in a password manager and are uploaded with `wrangler secret bulk`
+secrets.json
+*/secrets.json
+**/secrets.json

@@ -133,7 +133,13 @@ export const useFirebaseStore = defineStore('firebase', () => {
   }
 
   async function signInWithGoogle() {
-    const result = await signInWithPopup(firebaseAuth(), new GoogleAuthProvider())
+    const provider = new GoogleAuthProvider()
+    // Without this, Google signs in whoever is already signed in on the device
+    // and never asks. On a shared computer in the church hall, or for anyone
+    // with a personal and a work account, that is the wrong person - and the
+    // only way out would be signing out of Google itself.
+    provider.setCustomParameters({ prompt: 'select_account' })
+    const result = await signInWithPopup(firebaseAuth(), provider)
     authUser.value = result.user
     return { user: result.user, isNew: Boolean(getAdditionalUserInfo(result)?.isNewUser) }
   }
