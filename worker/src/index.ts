@@ -31,6 +31,7 @@ import {
   type Rights
 } from './roles'
 import { d1Schedule, localDay, type ScheduleStore } from './schedule'
+import { deleteExpiredUserKeys, moveUsers, usersStore } from './userStore'
 import { cached, remoteBooks, remoteChapter, REMOTE_BIBLES, RemoteError } from './remoteBible'
 import { dateInWords, handleSchedule, type ScheduleContext } from './scheduleRoutes'
 import { d1Pictures, type PicturesStore } from './pictures'
@@ -2101,12 +2102,23 @@ async function handleMessages(
 }
 
 export default {
-  fetch: (request: Request, env: Env) => handle(request, env),
+  // the users and the settings: KV, or D1 once they moved there (see userStore.ts)
+  fetch: async (request: Request, env: Env) =>
+    handle(request, { ...env, USERS: await usersStore(env.USERS, env.DB) }),
   // once a day: the expired messages and the past events go
   scheduled: async (_event: ScheduledController, env: Env) => {
     await d1Store(env.DB).deleteExpired(Date.now())
     // the published and returned posts and the done tasks: kept two months
     await d1Posts(env.DB).deleteOld(Date.now() - 60 * DAY)
     await d1Schedule(env.DB).deletePast(localDay(Date.now()))
+
+    try {
+      const copied = await moveUsers(env.USERS, env.DB)
+      if (copied !== null) console.log(`user store: ${copied} keys moved from KV to D1`)
+      await deleteExpiredUserKeys(env.DB)
+    } catch (error) {
+      // not moved: the next night once more (the copy may be repeated)
+      console.error('user store: the move failed', error)
+    }
   }
 } satisfies ExportedHandler<Env>
