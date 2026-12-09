@@ -418,5 +418,150 @@ export const groups = {
     ua: 'Отримають тему',
     ru: 'Получат тему',
     en: 'Will get the topic'
+  },
+  area: {
+    ua: 'Район або місто',
+    ru: 'Район или город',
+    en: 'District or town'
+  },
+  areaHint: {
+    ua: 'Його бачать усі; точну адресу — служителі та учасники групи',
+    ru: 'Его видят все; точный адрес — служители и участники группы',
+    en: 'Everyone sees it; the address is for the servants and the members'
+  },
+  addressAfter: {
+    ua: 'Адресу ви побачите, коли лідер прийме заявку',
+    ru: 'Адрес вы увидите, когда лидер примет заявку',
+    en: 'You will see the address once the leader accepts your request'
+  },
+  askToJoin: {
+    ua: 'Попроситися до групи',
+    ru: 'Попроситься в группу',
+    en: 'Ask to join'
+  },
+  askTitle: {
+    ua: 'Заявка до групи',
+    ru: 'Заявка в группу',
+    en: 'A request to join'
+  },
+  formName: {
+    ua: 'Ваше ім’я',
+    ru: 'Ваше имя',
+    en: 'Your name'
+  },
+  formBirthday: {
+    ua: 'Дата народження (необов’язково)',
+    ru: 'Дата рождения (необязательно)',
+    en: 'Birthday (optional)'
+  },
+  formBirthdayWhy: {
+    ua: 'Щоб привітати вас; рік — щоб церква могла подбати про старших.',
+    ru: 'Чтобы поздравить вас; год — чтобы церковь могла позаботиться о старших.',
+    en: 'To greet you; the year, so that the church can care for the elderly.'
+  },
+  formPhoneWhy: {
+    ua: 'Телефон (необов’язково): щоб лідер міг зателефонувати.',
+    ru: 'Телефон (необязательно): чтобы лидер мог позвонить.',
+    en: 'A phone (optional): for the leader to call you.'
+  },
+  formAbout: {
+    ua: 'Кілька слів про себе (необов’язково)',
+    ru: 'Несколько слов о себе (необязательно)',
+    en: 'A few words about you (optional)'
+  },
+  formAboutHint: {
+    ua: 'Наприклад: щойно переїхали, потрібна допомога, важко ходити далеко',
+    ru: 'Например: только переехали, нужна помощь, тяжело ходить далеко',
+    en: 'E.g. just moved here, need help, cannot walk far'
+  },
+  consent: {
+    ua: 'Я погоджуюся, що ці дані бачитимуть лише лідер групи та пастори. Коли я вийду з групи або перейду до іншої, їх буде видалено.',
+    ru: 'Я согласен(на), что эти данные увидят только лидер группы и пасторы. Когда я выйду из группы или перейду в другую, они будут удалены.',
+    en: 'I agree that only the leader of the group and the pastors see this. When I leave the group or move to another, it is deleted.'
+  },
+  sendRequest: {
+    ua: 'Надіслати заявку',
+    ru: 'Отправить заявку',
+    en: 'Send the request'
+  },
+  requestWaiting: {
+    ua: 'Заявку до групи «{group}» надіслано. Лідер її розгляне.',
+    ru: 'Заявка в группу «{group}» отправлена. Лидер её рассмотрит.',
+    en: 'Your request to join «{group}» is sent. The leader will answer it.'
+  },
+  withdraw: {
+    ua: 'Скасувати заявку',
+    ru: 'Отменить заявку',
+    en: 'Take the request back'
+  },
+  moveHint: {
+    ua: 'Поки лідер нової групи не прийме заявку, ви лишаєтеся у своїй.',
+    ru: 'Пока лидер новой группы не примет заявку, вы остаётесь в своей.',
+    en: 'Until the leader of the new group accepts it, you stay in yours.'
+  },
+  leaveGroup: {
+    ua: 'Вийти з групи',
+    ru: 'Выйти из группы',
+    en: 'Leave the group'
+  },
+  leaveConfirm: {
+    ua: 'Вийти з групи? Ваші дані в ній буде видалено.',
+    ru: 'Выйти из группы? Ваши данные в ней будут удалены.',
+    en: 'Leave the group? Your data in it is deleted.'
+  },
+  requests: {
+    ua: 'Заявки до групи',
+    ru: 'Заявки в группу',
+    en: 'Requests to join'
+  },
+  accept: {
+    ua: 'Прийняти',
+    ru: 'Принять',
+    en: 'Accept'
+  },
+  decline: {
+    ua: 'Відхилити',
+    ru: 'Отклонить',
+    en: 'Decline'
+  },
+  joinedMember: {
+    ua: 'Приєднався через застосунок: ім’я та дату вказав сам',
+    ru: 'Присоединился через приложение: имя и дату указал сам',
+    en: 'Joined in the app: gave the name and the date themselves'
+  },
+  cardFindTitle: {
+    ua: 'Домашні групи',
+    ru: 'Домашние группы',
+    en: 'Home groups'
+  },
+  cardFind: {
+    ua: 'Щотижневі зустрічі вдома: знайдіть групу поруч і попросіться до неї.',
+    ru: 'Еженедельные встречи дома: найдите группу рядом и попроситесь в неё.',
+    en: 'Weekly meetings at home: find a group near you and ask to join.'
+  },
+  cardFindButton: {
+    ua: 'Знайти групу',
+    ru: 'Найти группу',
+    en: 'Find a group'
+  },
+  cardWaiting: {
+    ua: 'Ваша заявка до домашньої групи чекає на лідера.',
+    ru: 'Ваша заявка в домашнюю группу ждёт лидера.',
+    en: 'Your request to join a home group waits for its leader.'
+  },
+  cardJoined: {
+    ua: 'Вас прийнято до домашньої групи!',
+    ru: 'Вас приняли в домашнюю группу!',
+    en: 'You are in a home group now!'
+  },
+  cardOpen: {
+    ua: 'Відкрити',
+    ru: 'Открыть',
+    en: 'Open'
+  },
+  cardLater: {
+    ua: 'Не зараз',
+    ru: 'Не сейчас',
+    en: 'Not now'
   }
 }

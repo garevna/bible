@@ -1,14 +1,14 @@
 import type { Page, Route } from '@playwright/test'
 
-import { expect, openBible, signInLocally, test, verse, withStores } from './fixtures'
+import { dialog, expect, openBible, signInLocally, test, verse, withStores } from './fixtures'
 
 const note = (text: string, verses: { text: string; ref: string; id?: string }[] = []) => ({
   title: '',
   items: [{ kind: 'note', text, verses }]
 })
 
-/** The worker (see playwright.config.ts): two days of news */
-async function fakeWorker(page: Page, publish = false) {
+/** The worker (see playwright.config.ts): two days of news; me: what /me tells besides */
+async function fakeWorker(page: Page, publish = false, me: Record<string, unknown> = {}) {
   const removed: string[] = []
   await page.route('**/worker-test/**', async (route: Route) => {
     const request = route.request()
@@ -19,9 +19,12 @@ async function fakeWorker(page: Page, publish = false) {
         json: {
           role: 'reader',
           telegram: true,
-          rights: { publish, send: false, sendToPeople: false, sendToRoles: [], manage: [] }
+          rights: { publish, send: false, sendToPeople: false, sendToRoles: [], manage: [] },
+          ...me
         }
       })
+    if (path === '/groups')
+      return route.fulfill({ json: { groups: [], visibility: 'servants', manage: false } })
     if (path === '/news')
       return route.fulfill({
         json: {
@@ -183,4 +186,32 @@ test('«Моє»: the notes, the keywords and the topics pop up above it, each i
   await mine.click()
   await dial.getByRole('button', { name: 'Нотатки' }).click()
   await expect(page.getByRole('button', { name: 'Нова нотатка' })).toBeVisible()
+})
+
+test('«Новини» invite to a home group; the request waits; the user is told once accepted', async ({
+  page
+}) => {
+  const me: Record<string, unknown> = {}
+  await fakeWorker(page, false, me)
+  await signIn(page)
+  await footer(page).getByRole('button', { name: 'Новини' }).click()
+  const card = page.locator('.group-card')
+  await expect(card).toContainText('Щотижневі зустрічі вдома')
+  await card.getByRole('button', { name: 'Знайти групу' }).click()
+  await expect(dialog(page)).toContainText('Моя домашня група')
+  await page.keyboard.press('Escape')
+  // not now: not for a month
+  await card.getByRole('button', { name: 'Не зараз' }).click()
+  await expect(card).toHaveCount(0)
+
+  // the request waits for the leader; then it is accepted: the user is told once
+  me.groupRequest = { groupId: 'g-1', at: 1 }
+  await withStores(page, (stores) => stores.worker.loadRole())
+  await expect(card).toContainText('чекає на лідера')
+  me.groupRequest = null
+  me.homeGroupId = 'g-1'
+  await withStores(page, (stores) => stores.worker.loadRole())
+  await expect(card).toContainText('Вас прийнято до домашньої групи')
+  await card.getByRole('button', { name: 'Не зараз' }).click()
+  await expect(card).toHaveCount(0)
 })

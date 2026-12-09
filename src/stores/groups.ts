@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
+import { useUserStore } from '@/stores/user'
 import { useWorkerStore } from '@/stores/worker'
 
 /** A member of a home group: the birthday and the note are seen by the leader only (see worker/src/groups.ts) */
@@ -9,7 +10,29 @@ export interface GroupMember {
   name: string
   /** 'YYYY-MM-DD', or '--MM-DD' without the year */
   birthday: string | null
+  /** the leader's */
   note: string
+  /** a user of the app the leader accepted: their name and birthday are their own */
+  uid?: string
+  /** what they gave in their request (the leader sees it) */
+  phone?: string | null
+  about?: string
+}
+
+/** what a user gives to join a group */
+export interface GroupRequestForm {
+  name: string
+  /** 'YYYY-MM-DD', or '--MM-DD' without the year */
+  birthday: string | null
+  phone: string | null
+  about: string
+}
+
+/** a request to join a group, as its leader sees it */
+export interface GroupRequest extends GroupRequestForm {
+  uid: string
+  groupId: string
+  createdAt: number
 }
 
 /** A home group: it meets once a week at its place; its leader keeps it */
@@ -21,6 +44,9 @@ export interface HomeGroup {
   leaderName: string
   /** its leader is not a user of the app (yet): the administrators choose one */
   unregistered?: boolean
+  /** the district or the town: what everyone sees */
+  area: string
+  /** for the servants and the members (a reader who is not in the group gets '') */
   address: string
   lat?: number
   lng?: number
@@ -32,6 +58,10 @@ export interface HomeGroup {
   meetingNote: string
   /** the user sees it whole: its leader, or a supervisor */
   own: boolean
+  /** the user is in it */
+  mine?: boolean
+  /** the requests to join it: for its leader */
+  requests?: GroupRequest[]
 }
 
 export type GroupsVisibility = 'servants' | 'admins'
@@ -61,6 +91,7 @@ export const hourOf = (group: Pick<HomeGroup, 'time'>) => (group.time ? Number(g
 export type GroupChange = Partial<
   Pick<
     HomeGroup,
+    | 'area'
     | 'address'
     | 'weekday'
     | 'time'
@@ -79,6 +110,7 @@ export type GroupChange = Partial<
 
 export const useGroupsStore = defineStore('groups', () => {
   const worker = useWorkerStore()
+  const user = useUserStore()
 
   const groups = ref<HomeGroup[]>([])
   const visibility = ref<GroupsVisibility>('servants')
@@ -96,6 +128,13 @@ export const useGroupsStore = defineStore('groups', () => {
     visibility.value = answer.visibility
     manage.value = answer.manage
     loaded.value = true
+    // the group of the user (a request accepted meanwhile), and the requests waiting for them as a leader
+    const mine = answer.groups.find((group) => group.mine)
+    worker.homeGroupId = mine?.id ?? null
+    if (mine && worker.groupRequest?.groupId === mine.id) worker.groupRequest = null
+    worker.groupRequests = answer.groups
+      .filter((group) => group.leaderUid && group.leaderUid === user.uid)
+      .reduce((sum, group) => sum + (group.requests?.length ?? 0), 0)
   }
 
   const put = (group: HomeGroup) => {
@@ -127,6 +166,53 @@ export const useGroupsStore = defineStore('groups', () => {
     ).visibility
   }
 
+  /** the user asks to join a group (or to move to it) */
+  async function ask(groupId: string, form: GroupRequestForm) {
+    const { request } = await worker.request<{ request: { groupId: string; at: number } }>(
+      'POST',
+      `/groups/${encodeURIComponent(groupId)}/request`,
+      { ...form, consent: true }
+    )
+    worker.groupRequest = request
+  }
+
+  /** the user takes their request back */
+  async function withdraw() {
+    await worker.request('DELETE', '/group-request')
+    worker.groupRequest = null
+  }
+
+  /** the user leaves their group */
+  async function leave() {
+    await worker.leaveHomeGroup()
+    groups.value = groups.value.map((group) => (group.mine ? { ...group, mine: false } : group))
+  }
+
+  /** the leader accepts a request, or declines it */
+  async function answer(groupId: string, uid: string, accept: boolean) {
+    put(
+      (
+        await worker.request<{ group: HomeGroup }>(
+          'POST',
+          `/groups/${encodeURIComponent(groupId)}/requests/${encodeURIComponent(uid)}`,
+          { accept }
+        )
+      ).group
+    )
+    worker.groupRequests = Math.max(0, worker.groupRequests - 1)
+  }
+
+  /** the leader takes a member (who joined by a request) out of the group */
+  const removeMember = async (groupId: string, memberId: string) =>
+    put(
+      (
+        await worker.request<{ group: HomeGroup }>(
+          'DELETE',
+          `/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(memberId)}`
+        )
+      ).group
+    )
+
   /** the groups that meet on a day ('YYYY-MM-DD'), by their time */
   const meetingOn = (day: string) => {
     const weekday = new Date(`${day}T12:00:00`).getDay()
@@ -135,5 +221,21 @@ export const useGroupsStore = defineStore('groups', () => {
       .sort((a, b) => a.time.localeCompare(b.time))
   }
 
-  return { groups, visibility, manage, loaded, load, create, update, remove, setVisibility, meetingOn }
+  return {
+    groups,
+    visibility,
+    manage,
+    loaded,
+    load,
+    create,
+    update,
+    remove,
+    setVisibility,
+    meetingOn,
+    ask,
+    withdraw,
+    leave,
+    answer,
+    removeMember
+  }
 })

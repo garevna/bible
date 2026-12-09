@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page mx-auto" style="max-width: 720px">
     <!-- the days with news, the last first -->
     <v-slide-group
@@ -27,6 +27,9 @@
         </v-chip>
       </v-slide-group-item>
     </v-slide-group>
+
+    <!-- the home groups: find one, the request waits, the request accepted -->
+    <GroupCard />
 
     <p v-if="news.offline" class="news-note">{{ text.offline }}</p>
     <p v-if="!news.days.length && !news.loading" class="news-note">{{ text.empty }}</p>
@@ -70,6 +73,7 @@
 import { computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
+import GroupCard from '@/components/news/GroupCard.vue'
 import NewsCard from '@/components/news/NewsCard.vue'
 import { useLanguageStore } from '@/stores/language'
 import { useNewsStore } from '@/stores/news'

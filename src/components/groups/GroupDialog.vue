@@ -17,6 +17,12 @@
       <p v-if="group.address">
         <v-icon icon="mdi-map-marker-outline" size="small" />
         <a :href="mapUrl(group)" target="_blank" rel="noopener" :title="text.openMap">{{ group.address }}</a>
+        <span v-if="group.area" class="muted"> · {{ group.area }}</span>
+      </p>
+      <p v-else-if="group.area">
+        <v-icon icon="mdi-map-marker-outline" size="small" />
+        {{ group.area }}
+        <span class="muted d-block">{{ text.addressAfter }}</span>
       </p>
       <p>
         <v-icon icon="mdi-account-star-outline" size="small" />
@@ -27,11 +33,53 @@
       </v-alert>
       <p v-if="group.description" class="description">{{ group.description }}</p>
 
-      <h4 class="label">{{ format(text.membersCount, { count: group.members.length }) }}</h4>
+      <!-- the requests to join the group: its leader accepts them or declines -->
+      <template v-if="group.own && group.requests?.length">
+        <h4 class="label">{{ text.requests }}</h4>
+        <div v-for="item of group.requests" :key="item.uid" class="request">
+          <p class="member-name">{{ item.name }}</p>
+          <p v-if="item.birthday" class="muted">{{ birthdayText(item.birthday) }}</p>
+          <p v-if="item.phone">
+            <a :href="`tel:${item.phone}`">{{ item.phone }}</a>
+          </p>
+          <p v-if="item.about" class="description">{{ item.about }}</p>
+          <div class="d-flex justify-end ga-2">
+            <v-btn variant="text" class="text-none" :disabled="busy" @click="answer(item.uid, false)">
+              {{ text.decline }}
+            </v-btn>
+            <v-btn
+              color="secondary"
+              variant="flat"
+              class="text-none"
+              prepend-icon="mdi-check"
+              :disabled="busy"
+              @click="answer(item.uid, true)"
+            >
+              {{ text.accept }}
+            </v-btn>
+          </div>
+        </div>
+      </template>
+
+      <h4 v-if="group.members.length || group.own || groups.manage" class="label">
+        {{ format(text.membersCount, { count: group.members.length }) }}
+      </h4>
       <ul class="members">
         <li v-for="member of group.members" :key="member.id">
+          <v-icon
+            v-if="member.uid"
+            icon="mdi-cellphone-check"
+            size="x-small"
+            class="me-1"
+            :title="text.joinedMember"
+            :aria-label="text.joinedMember"
+          />
           <span class="member-name">{{ member.name }}</span>
           <span v-if="member.birthday" class="muted"> · {{ birthdayText(member.birthday) }}</span>
+          <span v-if="member.phone" class="muted">
+            · <a :href="`tel:${member.phone}`">{{ member.phone }}</a></span
+          >
+          <span v-if="member.about" class="muted"> · {{ member.about }}</span>
           <span v-if="member.note" class="muted"> · {{ member.note }}</span>
         </li>
       </ul>
@@ -84,6 +132,14 @@
         <TimeField v-model="draft.time" :label="text.time" density="compact" hide-details class="field" />
       </div>
 
+      <v-text-field
+        v-model="draft.area"
+        :label="text.area"
+        :hint="text.areaHint"
+        persistent-hint
+        density="compact"
+      />
+
       <div class="d-flex align-center ga-2">
         <v-text-field v-model="draft.address" :label="text.address" density="compact" hide-details />
         <v-btn
@@ -111,9 +167,13 @@
         <h4 class="label">{{ text.members }}</h4>
         <p class="muted">{{ text.privateHint }}</p>
         <div v-for="member of draft.members" :key="member.id" class="member">
+          <!-- who joined in the app gave their name and birthday themselves -->
           <v-text-field
             v-model="member.name"
             :label="text.memberName"
+            :readonly="Boolean(member.uid)"
+            :prepend-inner-icon="member.uid ? 'mdi-cellphone-check' : undefined"
+            :title="member.uid ? text.joinedMember : undefined"
             density="compact"
             hide-details
             class="field"
@@ -121,8 +181,9 @@
           <DateField
             v-model="member.birthday"
             :label="text.birthday"
+            :disabled="Boolean(member.uid)"
             pick-year
-            clearable
+            :clearable="!member.uid"
             density="compact"
             hide-details
             class="field field--date"
@@ -244,6 +305,7 @@ const draft = reactive({
   leaderUid: '',
   weekday: null as number | null,
   time: '',
+  area: '',
   address: '',
   lat: undefined as number | undefined,
   lng: undefined as number | undefined,
@@ -301,6 +363,7 @@ function startEdit() {
     leaderUid: item.leaderUid,
     weekday: item.weekday,
     time: item.time,
+    area: item.area,
     address: item.address,
     lat: item.lat,
     lng: item.lng,
@@ -337,6 +400,7 @@ async function save() {
   const change: GroupChange = {
     weekday: draft.weekday,
     time: draft.time ?? '',
+    area: (draft.area ?? '').trim(),
     address: (draft.address ?? '').trim(),
     description: (draft.description ?? '').trim(),
     ...(draft.lat !== undefined && draft.lng !== undefined
@@ -354,11 +418,29 @@ async function save() {
     const { leaderUid } = leader.value
     if (leaderUid && leaderUid !== item.leaderUid) change.leaderUid = leaderUid
   }
+  // who joined in the app and was taken out of the list: out of the group, each by itself
+  const gone = item.own
+    ? item.members.filter((member) => member.uid && !draft.members.some(({ id }) => id === member.id))
+    : []
   busy.value = true
   error.value = ''
   try {
+    for (const member of gone) await groups.removeMember(item.id, member.id)
     await groups.update(item.id, change)
     editing.value = false
+  } catch (cause) {
+    error.value = reason(cause)
+  } finally {
+    busy.value = false
+  }
+}
+
+/** the leader accepts a request to join the group, or declines it */
+async function answer(uid: string, accept: boolean) {
+  busy.value = true
+  error.value = ''
+  try {
+    await groups.answer(group.value!.id, uid, accept)
   } catch (cause) {
     error.value = reason(cause)
   } finally {
@@ -388,6 +470,13 @@ async function removeGroup() {
 .label {
   font-weight: 600;
   margin: 12px 0 4px;
+}
+
+.request {
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-secondary), 0.08);
 }
 
 .members {

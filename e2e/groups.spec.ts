@@ -19,7 +19,19 @@ const GROUPS = [
     description: 'Біля метро',
     members: [{ id: 'm1', name: 'Ганна', birthday: '1950-03-08', note: 'Потрібна допомога' }],
     meetingNote: 'Тема: молитва',
-    own: true
+    own: true,
+    // a reader asks to join it: the leader accepts or declines
+    requests: [
+      {
+        uid: 'ann-uid',
+        groupId: 'g-mine',
+        name: 'Олена Іванівна',
+        birthday: '1950-03-08',
+        phone: '+380501112233',
+        about: 'Переселенка',
+        createdAt: 1
+      }
+    ]
   },
   {
     id: 'g-other',
@@ -28,6 +40,7 @@ const GROUPS = [
     leaderUid: '',
     leaderName: 'Лідер',
     unregistered: true,
+    area: 'Центр',
     address: 'вул. Сумська, 1',
     weekday: (today.getDay() + 1) % 7,
     time: '19:00',
@@ -154,6 +167,22 @@ async function fakeWorker(page: Page, admin = false) {
     if (path.startsWith('/groups/')) {
       const body = request.postDataJSON()
       requests.push({ method: request.method(), path, body })
+      // a request to join a group; a request accepted: its user among the members
+      if (path.endsWith('/request'))
+        return route.fulfill({ json: { request: { groupId: path.split('/')[2], at: 1 } } })
+      if (path.includes('/requests/'))
+        return route.fulfill({
+          json: {
+            group: {
+              ...GROUPS[0],
+              requests: [],
+              members: [
+                ...GROUPS[0]!.members,
+                { id: 'u-ann-uid', uid: 'ann-uid', name: 'Олена Іванівна', birthday: '1950-03-08', note: '' }
+              ]
+            }
+          }
+        })
       return route.fulfill({ json: { group: { ...GROUPS[0], ...body } } })
     }
     return route.fulfill({ json: {} })
@@ -350,9 +379,7 @@ test('a group for a new member: the days and hours that suit, the nearest first'
   await expect(page.locator('.result .distance')).toHaveText('0,6 км')
 })
 
-test('my home group: chosen by the day and the time, by the leader or by the place; the one I lead', async ({
-  page
-}) => {
+test('my home group: found, asked for with the consent; the leader accepts a request', async ({ page }) => {
   const requests = await fakeWorker(page)
   await signIn(page)
   // a servant has no page of the groups: their own group is in the menu of the avatar
@@ -383,17 +410,39 @@ test('my home group: chosen by the day and the time, by the leader or by the pla
   await choose.getByRole('button', { name: 'За лідером' }).click()
   await choose.locator('.v-autocomplete').click()
   await page.locator('.v-overlay--active .v-list-item', { hasText: 'Лідер' }).click()
-  await choose.getByRole('button', { name: 'Зберегти' }).click()
-  await expect
-    .poll(() => requests.find((request) => request.path === '/me'))
-    .toMatchObject({ method: 'PUT', body: { homeGroupId: 'g-other' } })
 
-  // the leader opens the group they lead
-  await page.getByRole('button', { name: 'E2E', exact: true }).click()
-  await page.locator('.v-overlay--active .v-list-item', { hasText: 'Моя домашня група' }).click()
-  await dialog(page).getByRole('button', { name: 'Група, яку я веду' }).click()
-  await expect(dialog(page)).toContainText('Тема: молитва')
-  await expect(dialog(page).getByRole('button', { name: 'Змінити' })).toBeVisible()
+  // the request: the name and the number given before; sent only with the consent
+  await choose.getByRole('button', { name: 'Попроситися до групи' }).click()
+  await expect(choose).toContainText('Заявка до групи: Лідер')
+  await expect(choose.getByLabel('Ваше ім’я')).toHaveValue('E2E')
+  const send = choose.getByRole('button', { name: 'Надіслати заявку' })
+  await expect(send).toBeDisabled()
+  await choose.getByLabel('Кілька слів про себе (необов’язково)').fill('Щойно переїхав')
+  await choose.getByText('Я погоджуюся').click()
+  await send.click()
+  await expect
+    .poll(() => requests.find((request) => request.path.endsWith('/request')))
+    .toMatchObject({
+      method: 'POST',
+      path: '/groups/g-other/request',
+      body: { name: 'E2E', phone: '+380501234567', about: 'Щойно переїхав', consent: true }
+    })
+  await expect(choose).toContainText('Заявку до групи «Лідер» надіслано')
+  await expect(choose.getByRole('button', { name: 'Скасувати заявку' })).toBeVisible()
+
+  // the leader: the request waits in the group they lead
+  await choose.getByRole('button', { name: /Група, яку я веду/ }).click()
+  const led = dialog(page)
+  await expect(led).toContainText('Тема: молитва')
+  await expect(led.getByRole('button', { name: 'Змінити' })).toBeVisible()
+  await expect(led).toContainText('Заявки до групи')
+  await expect(led).toContainText('Переселенка')
+  await led.getByRole('button', { name: 'Прийняти' }).click()
+  await expect
+    .poll(() => requests.find((request) => request.path.includes('/requests/')))
+    .toMatchObject({ method: 'POST', path: '/groups/g-mine/requests/ann-uid', body: { accept: true } })
+  await expect(led).not.toContainText('Заявки до групи')
+  await expect(led.locator('.members')).toContainText('Олена Іванівна')
 })
 
 test('the topics of the meetings: written, approved, sent to the leaders; the leader marks one done', async ({

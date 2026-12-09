@@ -5,7 +5,7 @@ compatibility_date = "2025-06-01"
 
 [vars]
 FIREBASE_PROJECT_ID = "bible-ukr"
-ALLOWED_ORIGINS = "https://garevna.github.io,https://kcc-bible.pp.ua,https://www.kcc-bible.pp.ua,http://localhost:5173,http://localhost:4179"
+ALLOWED_ORIGINS = "https://garevna.github.io,https://kcc-bible.pp.ua,https://www.kcc-bible.pp.ua,http://localhost:5173,http://localhost:4179,http://localhost:4000"
 # Everything else is a secret, listed in secrets.example.json (the values live in a
 # password manager, uploaded with `npx wrangler secret bulk secrets.json`), among them:
 #   TELEGRAM_CHAT_ID  the channel: @name or the -100… id

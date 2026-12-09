@@ -14,9 +14,10 @@
               class="avatar-button mr-2"
               :aria-label="user.displayName"
             >
-              <!-- a phone: the number of unread messages; a minister without a mobile number: a mark -->
+              <!-- a phone: the number of unread messages; a minister without a mobile number, or a leader
+                   with requests to join their group: a mark -->
               <v-badge
-                :model-value="unreadHere > 0 || worker.needsPhone"
+                :model-value="unreadHere > 0 || worker.needsPhone || worker.groupRequests > 0"
                 :content="unreadHere || undefined"
                 :dot="!unreadHere"
                 color="warning"
@@ -91,13 +92,16 @@
           :subtitle="worker.statusRequestAt ? header.requestWaiting : ''"
           @click="worker.statusRequestOpen = true"
         />
-        <!-- the home group of the user: an administrator or a servant -->
+        <!-- the home group of the user (anyone); a leader: the requests to join their group -->
         <v-list-item
-          v-if="worker.canReceive"
           prepend-icon="mdi-home-account"
           :title="groupsText.myGroup"
-          @click="homeGroupDialog = true"
-        />
+          @click="worker.homeGroupOpen = true"
+        >
+          <template v-if="worker.groupRequests" #append>
+            <v-badge :content="worker.groupRequests" color="warning" inline />
+          </template>
+        </v-list-item>
         <!-- a pastor away: the approvals go to other pastors -->
         <v-list-item
           v-if="worker.rights.approveMaterials"
@@ -143,7 +147,7 @@
     </v-snackbar>
 
     <PhoneDialog v-model="phoneDialog" :number="worker.phone" :submit="worker.setMyPhone" />
-    <HomeGroupDialog v-model="homeGroupDialog" />
+    <HomeGroupDialog v-model="worker.homeGroupOpen" />
     <ForwardDialog v-model="forwardDialog" />
     <InstallDialog v-model="installDialog" />
 
@@ -244,7 +248,6 @@ const failed = ref(false)
 
 /** a minister without a mobile number is asked for it once a session, the mark on the avatar stays */
 const phoneDialog = ref(false)
-const homeGroupDialog = ref(false)
 const forwardDialog = ref(false)
 const installDialog = ref(false)
 /** a phone: the app goes onto its home screen; a computer: into its own window */

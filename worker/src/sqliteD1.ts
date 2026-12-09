@@ -36,7 +36,20 @@ export function sqliteD1(migrations: string[] = []): D1Database & { migrate(name
       return { success: true }
     }
   })
-  return { prepare: (sql: string) => statement(sql), migrate } as unknown as D1Database & {
+  // a batch of D1 is one transaction
+  const batch = async (statements: { run(): Promise<unknown> }[]) => {
+    db.exec('BEGIN')
+    try {
+      const results = []
+      for (const item of statements) results.push(await item.run())
+      db.exec('COMMIT')
+      return results
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+  return { prepare: (sql: string) => statement(sql), batch, migrate } as unknown as D1Database & {
     migrate(name: string): void
   }
 }

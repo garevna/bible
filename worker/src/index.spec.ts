@@ -1,4 +1,6 @@
 import { memoryTopics } from './groupTopics'
+import { newGroup } from './groups'
+import { d1Groups } from './groupsStore'
 import { memoryPictures, type Picture } from './pictures'
 import { memoryPosts } from './posts'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
@@ -9,6 +11,7 @@ import { handle, type Env } from './index'
 import { memoryStore as memoryMessages } from './messages'
 import { memoryNews } from './news'
 import { memorySchedule } from './schedule'
+import { sqliteD1 } from './sqliteD1'
 import { webhookSecret } from './serviceBot'
 import type { UserView, UsersStore } from './users'
 
@@ -68,6 +71,8 @@ function setup() {
   const pictures = memoryPictures(used, older)
   const news = memoryNews()
   const clock = { now: Date.now() }
+  // the home groups in the tables of D1 (the SQLite of Node)
+  const groups = d1Groups(sqliteD1(['0016_user_store.sql', '0018_home_groups.sql']), () => clock.now)
   const env: Env = {
     TELEGRAM_BOT_TOKEN: 'TOKEN',
     TELEGRAM_CHAT_ID: '@test_channel',
@@ -104,13 +109,14 @@ function setup() {
         topics,
         pictures,
         news,
+        groups,
         now: () => clock.now
       }
     )
     const answer = (await response.json().catch(() => null)) as Answer
     return { status: response.status, body: answer, headers: response.headers }
   }
-  return { call, fetcher, env, clock, messages, schedule, posts, used, older, news }
+  return { call, fetcher, env, clock, messages, schedule, posts, used, older, news, groups }
 }
 
 const topic = { title: 'Тема', items: [{ kind: 'verse', text: 'Вірш', ref: 'Від Матвія 1:1' }] }
@@ -1344,24 +1350,120 @@ describe('home groups', () => {
     expect((await call('DELETE', path, 'pastor')).body).toEqual({ removed: id })
   })
 
-  it('a group needs no name; a servant chooses their own home group', async () => {
+  it('anyone asks to join a group; its leader accepts; a move leaves the notes behind', async () => {
     const { call } = await church()
-    const created = await call('POST', '/groups', 'owner', { leaderUid: 'leader-uid' })
-    const id = (created.body.group as { id: string }).id
-    expect(created.body.group).toMatchObject({ name: '', leaderName: 'Лідер' })
+    const inbox = async (token: string) =>
+      ((await call('GET', '/messages', token)).body.messages as { text: string }[]).map((item) => item.text)
+    const place = {
+      area: 'Салтівка',
+      address: 'вул. Сонячна, 1',
+      lat: 50,
+      lng: 36.3,
+      weekday: 3,
+      time: '18:30'
+    }
+    const a = (await call('POST', '/groups', 'owner', { leaderUid: 'leader-uid', ...place })).body.group as {
+      id: string
+    }
+    const b = (await call('POST', '/groups', 'owner', { leaderUid: 'musician-uid' })).body.group as {
+      id: string
+    }
 
-    expect((await call('PUT', '/me', 'musician', { homeGroupId: 'g-nothing' })).status).toBe(400)
-    expect((await call('PUT', '/me', 'musician', { homeGroupId: id })).body).toEqual({ homeGroupId: id })
-    expect((await call('GET', '/me', 'musician')).body).toMatchObject({ homeGroupId: id })
-    expect((await call('PUT', '/me', 'musician', { homeGroupId: null })).body).toEqual({ homeGroupId: null })
-    // the number of the phone stays as it was
-    expect((await call('PUT', '/me', 'musician', { phone: '+380501234567' })).body).toEqual({
-      phone: '+380501234567'
+    // a reader sees when the groups meet, the district and the leader: not the address, not the people
+    const seen = (await call('GET', '/groups', 'reader')).body.groups as Record<string, unknown>[]
+    expect(seen).toHaveLength(2)
+    const seenA = seen.find((group) => group.id === a.id)
+    expect(seenA).toMatchObject({
+      area: 'Салтівка',
+      address: '',
+      weekday: 3,
+      leaderName: 'Лідер',
+      mine: false
     })
+    expect(seenA).not.toHaveProperty('lat')
+
+    // the request: with the consent, and a number that is a number
+    const form = {
+      name: 'Ганна Петрівна',
+      birthday: '1950-03-08',
+      phone: '+380501112233',
+      about: 'Переселенка'
+    }
+    const ask = (token: string, id: string, body: object) =>
+      call('POST', `/groups/${id}/request`, token, body)
+    expect((await ask('reader', a.id, form)).status).toBe(400)
+    expect((await ask('reader', a.id, { ...form, consent: true, phone: '050' })).status).toBe(400)
+    expect((await ask('reader', 'g-nothing', { ...form, consent: true })).status).toBe(404)
+    expect((await ask('reader', a.id, { ...form, consent: true })).body).toMatchObject({
+      request: { groupId: a.id }
+    })
+    expect((await call('GET', '/me', 'reader')).body).toMatchObject({
+      homeGroupId: null,
+      groupRequest: { groupId: a.id }
+    })
+    // the leader is told, and sees the request in the group
+    expect((await call('GET', '/me', 'leader')).body).toMatchObject({ groupRequests: 1, groups: true })
+    expect((await inbox('leader')).join()).toContain('Ганна Петрівна просить прийняти')
+    const led = ((await call('GET', '/groups', 'leader')).body.groups as Record<string, unknown>[]).find(
+      (group) => group.id === a.id
+    )
+    expect(led).toMatchObject({ own: true, requests: [{ uid: 'reader-uid', ...form }] })
+    // the people of the group do not see it; another leader does not accept it
+    expect(
+      (await call('POST', `/groups/${a.id}/requests/reader-uid`, 'musician', { accept: true })).status
+    ).toBe(403)
+    const accepted = await call('POST', `/groups/${a.id}/requests/reader-uid`, 'leader', { accept: true })
+    expect(accepted.body.group).toMatchObject({
+      requests: [],
+      members: [{ uid: 'reader-uid', name: 'Ганна Петрівна', phone: '+380501112233', about: 'Переселенка' }]
+    })
+    expect((await call('GET', '/me', 'reader')).body).toMatchObject({ homeGroupId: a.id, groupRequest: null })
+    expect((await call('GET', '/me', 'leader')).body).toMatchObject({ groupRequests: 0 })
+    // a member sees the address of their group and the names in it
+    const mine = ((await call('GET', '/groups', 'reader')).body.groups as Record<string, unknown>[]).find(
+      (group) => group.mine
+    )
+    expect(mine).toMatchObject({
+      id: a.id,
+      address: 'вул. Сонячна, 1',
+      lat: 50,
+      members: [{ name: 'Ганна Петрівна', birthday: null, note: '' }]
+    })
+    expect((await ask('reader', a.id, { ...form, consent: true })).status).toBe(409)
+
+    // the leader writes a note; she moves to another group: the note does not go with her
+    const member = (accepted.body.group as { members: { id: string }[] }).members[0]!
+    await call('PUT', `/groups/${a.id}`, 'leader', { members: [{ ...member, note: 'Потрібна допомога' }] })
+    await ask('reader', b.id, { ...form, consent: true })
+    expect((await call('GET', '/me', 'reader')).body).toMatchObject({ homeGroupId: a.id })
+    await call('POST', `/groups/${b.id}/requests/reader-uid`, 'musician', { accept: true })
+    const all = (await call('GET', '/groups', 'owner')).body.groups as { id: string; members: unknown[] }[]
+    expect(all.find((group) => group.id === a.id)!.members).toEqual([])
+    expect(all.find((group) => group.id === b.id)!.members).toEqual([
+      expect.objectContaining({ uid: 'reader-uid', note: '' })
+    ])
+
+    // a group is joined by a request; she leaves it herself
+    expect((await call('PUT', '/me', 'reader', { homeGroupId: a.id })).status).toBe(409)
+    expect((await call('PUT', '/me', 'reader', { homeGroupId: null })).body).toEqual({ homeGroupId: null })
+    expect((await call('GET', '/me', 'reader')).body).toMatchObject({ homeGroupId: null })
+
+    // a request taken back, a request declined: they go away
+    await ask('reader', a.id, { ...form, consent: true })
+    expect((await call('DELETE', '/group-request', 'reader')).body).toEqual({ request: null })
+    expect((await call('GET', '/me', 'reader')).body).toMatchObject({ groupRequest: null })
+    await ask('reader', a.id, { ...form, consent: true })
+    await call('POST', `/groups/${a.id}/requests/reader-uid`, 'leader', { accept: false })
+    expect((await call('GET', '/me', 'reader')).body).toMatchObject({ homeGroupId: null, groupRequest: null })
+
+    // a user taken off the list: their request goes with them
+    await ask('reader', a.id, { ...form, consent: true })
+    await call('DELETE', '/admin/users/reader-uid', 'owner')
+    expect((await call('GET', '/me', 'leader')).body).toMatchObject({ groupRequests: 0 })
   })
 
   it('a group with its day, time and place; its leader a user of the app, not a name', async () => {
-    const { call, env } = await church()
+    const { call, groups } = await church()
     const created = await call('POST', '/groups', 'owner', {
       leaderUid: 'musician-uid',
       weekday: 4,
@@ -1387,21 +1489,7 @@ describe('home groups', () => {
     expect((await call('POST', '/groups', 'owner', { leaderUid: 'nobody' })).status).toBe(400)
     // a group made before, with a name typed in: the administrators see its leader is to be chosen
     const id = 'g-old'
-    const groups = JSON.parse((await env.USERS.get('settings:homeGroups')) as string)
-    await env.USERS.put(
-      'settings:homeGroups',
-      JSON.stringify([
-        ...groups,
-        {
-          ...(created.body.group as object),
-          id,
-          leaderUid: '',
-          leaderName: 'Петренко Петро Петрович',
-          own: undefined,
-          unregistered: undefined
-        }
-      ])
-    )
+    await groups.put({ ...newGroup({}), id, leaderUid: '', leaderName: 'Петренко Петро Петрович' })
     expect((await call('GET', '/groups', 'owner')).body.groups).toContainEqual(
       expect.objectContaining({ id, leaderName: 'Петренко Петро Петрович', unregistered: true })
     )
@@ -1512,12 +1600,15 @@ describe('home groups', () => {
     expect((await call('GET', '/group-topics', 'reader')).body.topics).toEqual([])
   })
 
-  it('who sees the groups: the servants or the administrators only; a reader none', async () => {
+  it('who sees the groups: the servants or the administrators only; a reader, to choose one', async () => {
     const { call } = await church()
     await call('POST', '/groups', 'owner', { name: 'Центр', leaderUid: 'leader-uid' })
     expect((await call('GET', '/groups', 'musician')).body.groups).toHaveLength(1)
     expect((await call('GET', '/me', 'musician')).body).toMatchObject({ groups: true })
-    expect((await call('GET', '/groups', 'reader')).body.groups).toHaveLength(0)
+    // a reader chooses their group: when and the district, without the address and the people
+    expect((await call('GET', '/groups', 'reader')).body.groups).toEqual([
+      expect.objectContaining({ name: 'Центр', address: '', members: [], own: false, mine: false })
+    ])
     expect((await call('GET', '/me', 'reader')).body).toMatchObject({ groups: false })
 
     expect((await call('PUT', '/groups-visibility', 'musician', { visibility: 'admins' })).status).toBe(403)

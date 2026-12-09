@@ -228,6 +228,14 @@ export const useWorkerStore = defineStore('worker', () => {
   const groups = ref(false)
   /** the home group the user belongs to */
   const homeGroupId = ref<string | null>(null)
+  /** the user asked to join a group: which, and when */
+  const groupRequest = ref<{ groupId: string; at: number } | null>(null)
+  /** the requests waiting for the user as the leader of a group */
+  const groupRequests = ref(0)
+  /** the window of the home group of the user: from the menu of the avatar, or from «Новини» */
+  const homeGroupOpen = ref(false)
+  /** the worker told who the user is (/me answered) */
+  const known = ref(false)
   /** a reader asked for the status of a servant (when) */
   const statusRequestAt = ref<number | null>(null)
   /** a new reader: the app offers once to ask for it */
@@ -306,6 +314,9 @@ export const useWorkerStore = defineStore('worker', () => {
     ministryRoles.value = {}
     groups.value = false
     homeGroupId.value = null
+    groupRequest.value = null
+    groupRequests.value = 0
+    known.value = false
     statusRequestAt.value = null
     offerStatus.value = false
     statusGranted.value = null
@@ -331,6 +342,8 @@ export const useWorkerStore = defineStore('worker', () => {
         ministryRoles?: Record<string, string[]>
         groups?: boolean
         homeGroupId?: string | null
+        groupRequest?: { groupId: string; at: number } | null
+        groupRequests?: number
         statusRequestAt?: number | null
         offerStatus?: boolean
         statusGranted?: string | null
@@ -353,6 +366,9 @@ export const useWorkerStore = defineStore('worker', () => {
       ministryRoles.value = me.ministryRoles ?? {}
       groups.value = Boolean(me.groups)
       homeGroupId.value = me.homeGroupId ?? null
+      groupRequest.value = me.groupRequest ?? null
+      groupRequests.value = me.groupRequests ?? 0
+      known.value = true
       statusRequestAt.value = me.statusRequestAt ?? null
       offerStatus.value = Boolean(me.offerStatus)
       statusGranted.value = me.statusGranted ?? null
@@ -501,10 +517,10 @@ export const useWorkerStore = defineStore('worker', () => {
     await call('PUT', '/me', { greeted: true }).catch(() => undefined)
   }
 
-  /** the user chooses their home group (or none) */
-  async function setHomeGroup(id: string | null) {
+  /** the user leaves their home group (a group is joined by a request its leader accepts) */
+  async function leaveHomeGroup() {
     homeGroupId.value = (
-      await call<{ homeGroupId: string | null }>('PUT', '/me', { homeGroupId: id })
+      await call<{ homeGroupId: string | null }>('PUT', '/me', { homeGroupId: null })
     ).homeGroupId
   }
 
@@ -619,7 +635,11 @@ export const useWorkerStore = defineStore('worker', () => {
     requestStatus,
     greeted,
     homeGroupId,
-    setHomeGroup,
+    groupRequest,
+    groupRequests,
+    homeGroupOpen,
+    known,
+    leaveHomeGroup,
     handovers,
     askHandover,
     answerHandover,

@@ -56,17 +56,17 @@ import {
   type ServiceBot
 } from './serviceBot'
 import {
-  getGroups,
   getGroupsVisibility,
   newGroup,
   parseGroupHead,
+  parseGroupRequest,
   parseLeaderChange,
   publicGroup,
-  setGroups,
   setGroupsVisibility,
   type GroupHead,
   type HomeGroup
 } from './groups'
+import { d1Groups, type GroupsStore } from './groupsStore'
 import { d1Posts, type PostsStore, type PostTask, type Submission } from './posts'
 import { d1News, type NewsItem, type NewsStore } from './news'
 import { getMaterialKinds, isYouTube, parseMaterialKinds, setMaterialKinds, videoOf } from './materialKinds'
@@ -119,7 +119,6 @@ import {
   askForStatus,
   setStatusGranted,
   statusOffered,
-  setOwnHomeGroup,
   setOwnPhone,
   setTelegramChat,
   touchUser,
@@ -150,6 +149,10 @@ import {
  *   POST   /groups                  { name, leaderUid }: a new home group           directories
  *   PUT    /groups/:id              its leader: the day, the place, the members…; directories: the name, the leader
  *   DELETE /groups/:id              removes it                                       directories
+ *   POST   /groups/:id/request      { name, birthday?, phone?, about?, consent: true }: to join the group (or move to it)
+ *   DELETE /group-request           the user takes their request back
+ *   POST   /groups/:id/requests/:uid { accept }: its leader (or a supervisor) accepts the request, or declines it
+ *   DELETE /groups/:id/members/:mid  its leader (or a supervisor) takes a member out of the group
  *   GET    /pictures?from&to&q      the archive of the pictures kept in Telegram (from, to: ms)  servants
  *   DELETE /pictures/:id?force=1    removed, from the channel too (in use: asked again)  its keeper, publishers
  *   POST   /pictures/import         the pictures kept before the archive go into it      publishers
@@ -229,6 +232,8 @@ export interface Deps {
   pictures?: PicturesStore
   /** «Новини»: what went to the channel; D1 when not given */
   news?: NewsStore
+  /** the home groups, their members and the requests to join them; D1 when not given */
+  groups?: GroupsStore
   now?: () => number
 }
 
@@ -260,6 +265,10 @@ const ROUTES = [
   /^DELETE \/messages$/,
   /^(GET|POST) \/groups$/,
   /^(PUT|DELETE) \/groups\/[^/]+$/,
+  /^POST \/groups\/[^/]+\/request$/,
+  /^POST \/groups\/[^/]+\/requests\/[^/]+$/,
+  /^DELETE \/groups\/[^/]+\/members\/[^/]+$/,
+  /^DELETE \/group-request$/,
   /^PUT \/groups-visibility$/,
   /^(GET|POST) \/group-topics$/,
   /^PUT \/group-topics\/settings$/,
@@ -518,6 +527,16 @@ async function answerHandover(
 /** everyone but the readers serves: they get messages and see the ministries (a removed role is a reader) */
 const serves = (roles: RoleDef[], roleId: string) =>
   roleId === 'owner' || (roleId !== READER && (roles.some((role) => role.id === roleId) || isCustom(roleId)))
+
+/** the home groups, their members and the requests to join them */
+const groupsOf = (env: Env, deps: Deps) => deps.groups ?? d1Groups(env.DB, deps.now)
+
+/** what /me tells besides the main: a failure there (logged) does not keep the app from starting */
+const quietly = <T>(promise: Promise<T>, fallback: T) =>
+  promise.catch((error: unknown) => {
+    console.error(error)
+    return fallback
+  })
 
 /** the service bot, writing to the linked users of the list */
 const botFor = (env: Env, deps: Deps, users: UserView[]): ServiceBot =>
@@ -962,9 +981,17 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
         roleId === 'owner' ||
         rights.manage.length > 0 ||
         ((await getGroupsVisibility(env.USERS)) === 'servants' && serves(roles, roleId)) ||
-        (await getGroups(env.USERS)).some((group) => group.leaderUid === me.uid),
+        (await quietly(groupsOf(env, deps).leads(me.uid), false)),
       telegramLinked: Boolean(me.telegramChatId),
-      homeGroupId: me.homeGroupId ?? null,
+      // the home group of the user, their request to join one, the requests waiting for them as a leader
+      homeGroupId: await quietly(groupsOf(env, deps).memberOf(me.uid), null),
+      groupRequest: await quietly(
+        groupsOf(env, deps)
+          .requestOf(me.uid)
+          .then((item) => (item ? { groupId: item.groupId, at: item.createdAt } : null)),
+        null
+      ),
+      groupRequests: await quietly(groupsOf(env, deps).waitingFor(me.uid), 0),
       // a reader who asked for the status of a servant
       statusRequestAt: me.statusRequest?.at ?? null,
       // a new reader: the app offers once to ask for it
@@ -996,12 +1023,11 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
       await setStatusGranted(env.USERS, me.uid, null)
       return json({ statusGranted: null })
     }
-    // the home group of the user: one of the groups, or none
+    // the user leaves their home group (a group is joined by a request its leader accepts)
     if (homeGroupId !== undefined) {
-      const known = (await getGroups(env.USERS)).some((group) => group.id === homeGroupId)
-      if (homeGroupId !== null && !known) return json({ error: 'bad-request' }, 400)
-      const updated = await setOwnHomeGroup(env.USERS, me, homeGroupId as string | null)
-      return json({ homeGroupId: updated.homeGroupId ?? null })
+      if (homeGroupId !== null) return json({ error: 'request' }, 409)
+      await groupsOf(env, deps).leave(me.uid)
+      return json({ homeGroupId: null })
     }
     if (phone !== null && !isPhone(phone)) return json({ error: 'bad-request' }, 400)
     const updated = await setOwnPhone(env.USERS, me, phone)
@@ -1515,7 +1541,7 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
         pastors: pastorsOf(roles, users),
         approvers: approversOf(settings.approverUid, forwards),
         reviewers: reviewersOf(settings.approverUid, forwards),
-        groups: await getGroups(env.USERS),
+        groups: await groupsOf(env, deps).all(),
         store: deps.topics ?? d1Topics(env.DB),
         saveSettings: (next) => setTopicsSettings(env.USERS, next),
         tell: (uids, text) => tell(env, deps, me, uids, text),
@@ -1527,38 +1553,49 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
     return response
   }
 
+  // the user takes back their request to join a group
+  if (route === 'DELETE /group-request') {
+    await groupsOf(env, deps).dropRequest(me.uid)
+    return json({ request: null })
+  }
+
   if (pathname.startsWith('/groups')) {
-    const groups = await getGroups(env.USERS)
+    const store = groupsOf(env, deps)
+    let groups = await store.all()
+    let requests = await store.requests()
     const visibility = await getGroupsVisibility(env.USERS)
     const manage = can('directories')
     const mighty = roleId === 'owner' || roleId === SUPERVISOR
-    const seesAll = mighty || rights.manage.length > 0 || (visibility === 'servants' && serves(roles, roleId))
+    const servant = serves(roles, roleId)
+    const seesAll = mighty || rights.manage.length > 0 || (visibility === 'servants' && servant)
     /** the private part of a group: its leader and the supervisors */
     const own = (group: HomeGroup) => mighty || (Boolean(group.leaderUid) && group.leaderUid === me.uid)
+    /** the user is one of its members */
+    const inside = (group: HomeGroup) => group.members.some((member) => member.uid === me.uid)
     const users = await listUsers(env.USERS, env.OWNERS, true)
     /** the leader: a user of the app, or the name typed in for a group made before that was required */
     const leaderNameOf = (group: HomeGroup) => {
       const user = group.leaderUid ? users.find((item) => item.uid === group.leaderUid) : null
       return user ? nameOf(user) : (group.leaderName ?? '')
     }
+    // its leader sees it whole, with the requests to join it; the servants and its members see its
+    // address; the readers, its district or town
     const show = (group: HomeGroup) => ({
-      ...(own(group) ? group : publicGroup(group, seesAll)),
+      ...(own(group)
+        ? { ...group, requests: requests.filter((item) => item.groupId === group.id) }
+        : publicGroup(group, seesAll || inside(group), servant || inside(group))),
       leaderName: leaderNameOf(group),
       // the administrators see that the leader is still to be chosen among the users of the app
       unregistered: !group.leaderUid || !users.some((user) => user.uid === group.leaderUid),
-      own: own(group)
+      own: own(group),
+      mine: inside(group)
     })
     /** a user given as the leader is a user of the app */
     const knownLeader = (head: GroupHead) =>
       !head.leaderUid || users.some((user) => user.uid === head.leaderUid)
 
-    // the servants choose their own group: they get the groups (without their people unless they may see them)
-    if (route === 'GET /groups')
-      return json({
-        groups: serves(roles, roleId) ? groups.map(show) : groups.filter(own).map(show),
-        visibility,
-        manage
-      })
+    // everyone signed in chooses their group: the readers see when, the district and the leader
+    if (route === 'GET /groups') return json({ groups: groups.map(show), visibility, manage })
 
     if (route === 'PUT /groups-visibility') {
       if (!manage) return json({ error: 'forbidden' }, 403)
@@ -1576,19 +1613,62 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
       const rest = parseLeaderChange(payload)
       if (!head || !rest || !head.leaderUid || !knownLeader(head)) return json({ error: 'bad-request' }, 400)
       const group: HomeGroup = { ...newGroup(head), ...rest, members: [], meetingNote: '' }
-      await setGroups(env.USERS, [...groups, group])
+      await store.put(group)
       return json({ group: show(group) })
     }
 
-    const id = decodeURIComponent(pathname.slice('/groups/'.length))
+    const [, , rawId = '', part, rawArg = ''] = pathname.split('/')
+    const id = decodeURIComponent(rawId)
     const group = groups.find((item) => item.id === id)
     if (!group) return json({ error: 'not-found' }, 404)
+    /** the group again, as it is now */
+    const fresh = async () => {
+      groups = await store.all()
+      requests = await store.requests()
+      return show(groups.find((item) => item.id === id)!)
+    }
+
+    // a user asks to join the group (or to move to it): what they give, with their consent
+    if (part === 'request') {
+      const form = parseGroupRequest(await body())
+      if (!form || (form.phone !== null && !isPhone(form.phone))) return json({ error: 'bad-request' }, 400)
+      if (inside(group)) return json({ error: 'member' }, 409)
+      const now = deps.now?.() ?? Date.now()
+      await store.request({ uid: me.uid, groupId: id, ...form, consentAt: now, createdAt: now })
+      if (group.leaderUid)
+        await tell(
+          env,
+          deps,
+          me,
+          [group.leaderUid],
+          `🏠 ${form.name} просить прийняти до вашої домашньої групи. Заявка — у меню «Моя група».`
+        )
+      return json({ request: { groupId: id, at: now } })
+    }
+
+    // its leader accepts a request (the user leaves the group they were in), or declines it
+    if (part === 'requests') {
+      if (!own(group)) return json({ error: 'forbidden' }, 403)
+      const uid = decodeURIComponent(rawArg)
+      if (!requests.some((item) => item.uid === uid && item.groupId === id))
+        return json({ error: 'not-found' }, 404)
+      const accept = ((await body()) as { accept?: unknown } | null)?.accept
+      if (typeof accept !== 'boolean') return json({ error: 'bad-request' }, 400)
+      if (accept) await store.accept(uid, deps.now?.() ?? Date.now())
+      else await store.dropRequest(uid)
+      return json({ group: await fresh() })
+    }
+
+    // its leader takes a member out (with the notes about them)
+    if (part === 'members') {
+      if (!own(group)) return json({ error: 'forbidden' }, 403)
+      await store.removeMember(id, decodeURIComponent(rawArg))
+      return json({ group: await fresh() })
+    }
+
     if (request.method === 'DELETE') {
       if (!manage) return json({ error: 'forbidden' }, 403)
-      await setGroups(
-        env.USERS,
-        groups.filter((item) => item.id !== id)
-      )
+      await store.remove(id)
       return json({ removed: id })
     }
 
@@ -1605,14 +1685,13 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
     // the members and the notes are the leader's (the others do not even see them whole)
     if ((rest.members || rest.meetingNote !== undefined) && !own(group))
       return json({ error: 'forbidden' }, 403)
-    const updated: HomeGroup = { ...group, ...head, ...rest }
+    const { members, ...fields } = rest
+    const updated: HomeGroup = { ...group, ...head, ...fields }
     // a user of the app as the leader: no name of its own
     if (updated.leaderUid) delete updated.leaderName
-    await setGroups(
-      env.USERS,
-      groups.map((item) => (item.id === id ? updated : item))
-    )
-    return json({ group: show(updated) })
+    await store.put(updated)
+    if (members) await store.setMembers(id, members)
+    return json({ group: await fresh() })
   }
 
   // a reader asks for the status of a servant: the people who give the statuses are told
@@ -1994,6 +2073,8 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
   try {
     if (request.method === 'DELETE') {
       await removeUser(env.USERS, env.OWNERS, me, uid)
+      // their place in a home group, and their request to join one, go with them
+      await groupsOf(env, deps).forget(uid)
       return json({ removed: uid })
     }
     const change = ((await body()) ?? {}) as {
