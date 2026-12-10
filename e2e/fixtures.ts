@@ -59,7 +59,38 @@ export async function signInLocally(page: Page) {
 /** «Моє» in the footer, then one of the pages popping up above it: 'Нотатки', 'Ключові слова' or 'Теми' */
 export async function openMine(page: Page, name: string) {
   await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Моє' }).click()
-  await page.locator('.mine-dial').getByRole('button', { name }).click()
+  await page.locator('.footer-dial').getByRole('button', { name }).click()
+}
+
+/**
+ * «Служіння» in the footer, then one of its pages: 'Календар служінь', 'Повідомлення', 'Публікації'…
+ * (a user with one page only: it opens at once)
+ */
+export async function openService(page: Page, name: string) {
+  await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Служіння' }).click()
+  const dial = page.locator('.footer-dial')
+  await expect(dial.or(page.locator('.view-title', { hasText: name }))).toBeVisible()
+  if (await dial.isVisible()) await dial.getByRole('button', { name }).click()
+}
+
+/** The window of a picture, opened by its button: a file of the device chosen */
+export async function chooseImageFile(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
+  const chooser = page.waitForEvent('filechooser')
+  await dialog(page).getByRole('button', { name: 'Вибрати файл' }).click()
+  await (await chooser).setFiles(file)
+}
+
+/** The window of a picture, opened by its button: a picture pasted (Ctrl+V), given as base64 */
+export async function pasteImage(page: Page, base64: string, type = 'image/png') {
+  await expect(dialog(page).getByRole('button', { name: 'Вибрати файл' })).toBeVisible()
+  await page.evaluate(
+    ([base64, type]) => {
+      const data = new DataTransfer()
+      data.items.add(new File([Uint8Array.from(atob(base64!), (char) => char.charCodeAt(0))], '', { type }))
+      window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data }))
+    },
+    [base64, type]
+  )
 }
 
 /** The topmost open dialog */

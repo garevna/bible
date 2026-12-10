@@ -400,8 +400,9 @@ const attachmentOf = (item: Submission): Attachment => {
 }
 
 /**
- * A task answered (from the page of the posts, or by a reply to its message): the answer goes to its
- * approver, or to the queue of the channel; the one who asked is told. False when it is not the user's open task
+ * A task answered (from the page of the posts, or by a reply to its message): the one who asked is told,
+ * and its approver; nobody else (without an approver it waits in the queue of the channel, counted there,
+ * not announced to every publisher). Null when it is not the user's open task
  */
 async function answerTask(
   env: Env,
@@ -455,27 +456,6 @@ async function answerTask(
       undefined,
       attachmentOf(item)
     )
-  if (!task.approverUid) {
-    // the administrators of the channel: it is in their queue
-    const roles = await getRoles(env.USERS)
-    const ministryRoles = await getMinistryRoles(env.USERS)
-    const handovers = await getHandovers(env.USERS, localDay(now))
-    const publishers = (await listUsers(env.USERS, env.OWNERS, true))
-      .filter(
-        (user) => rightsFor(roles, ministryRoles, roleOf(user, env.OWNERS), user.uid, handovers).publish
-      )
-      .map((user) => user.uid)
-    await tell(
-      env,
-      deps,
-      me,
-      publishers,
-      `📝 Нова публікація для каналу: «${title}» (${nameOf(me)}). Розділ «Публікації».`,
-      undefined,
-      undefined,
-      attachmentOf(item)
-    )
-  }
   return item
 }
 
@@ -1307,14 +1287,11 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
         (!task || task.assigneeUid !== me.uid || task.status !== 'open')
       )
         return json({ error: 'bad-request' }, 400)
-      const approverUid = task
-        ? task.approverUid
-        : typeof payload.approverUid === 'string'
-          ? payload.approverUid
-          : null
+      if (task) return json({ submission: await answerTask(env, deps, me, task.id, { kind, post }) })
+      const approverUid = typeof payload.approverUid === 'string' ? payload.approverUid : null
       const approver = approverUid ? approvers.find((user) => user.uid === approverUid) : undefined
       if (approverUid && !approver) return json({ error: 'bad-request' }, 400)
-      if (!approverUid && !task && !rights.approvePosts && !rights.publish)
+      if (!approverUid && !rights.approvePosts && !rights.publish)
         return json({ error: 'approval-needed' }, 400)
       const item: Submission = {
         id: crypto.randomUUID(),
@@ -1327,14 +1304,13 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
         approverName: approver ? nameOf(approver) : null,
         status: approver ? 'pending' : 'approved',
         comment: '',
-        taskId: task?.id ?? null,
+        taskId: null,
         createdAt: now,
         decidedAt: null,
         publishedAt: null,
         publishedBy: null
       }
       await store.putSubmission(item)
-      if (task) await store.putTask({ ...task, status: 'done' })
       if (approver)
         await tell(
           env,

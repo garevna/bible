@@ -1,6 +1,15 @@
 import type { Page, Route } from '@playwright/test'
 
-import { dialog, expect, openBible, signInLocally, test, withStores } from './fixtures'
+import {
+  dialog,
+  expect,
+  openBible,
+  openService,
+  pasteImage,
+  signInLocally,
+  test,
+  withStores
+} from './fixtures'
 
 const post = { title: '', items: [{ kind: 'note', text: 'Бог є любов', verses: [] }] }
 const submission = (change: Record<string, unknown>) => ({
@@ -153,10 +162,8 @@ async function signIn(page: Page) {
   })
 }
 
-async function openPosts(page: Page) {
-  await page.getByRole('button', { name: 'E2E', exact: true }).click()
-  await page.locator('.v-overlay--active .v-list-item', { hasText: 'Публікації' }).click()
-}
+/** «Служіння» at the bottom, then «Публікації» */
+const openPosts = (page: Page) => openService(page, 'Публікації')
 
 test('a servant sends a note for publication; a pastor approves it', async ({ page }) => {
   const requests = await fakeWorker(page, {})
@@ -297,11 +304,9 @@ test('the pictures: the private channel connected, a picture asked, uploaded, ch
 
   // a picture asked of the user: uploaded from the device, seen, sent
   await page.getByRole('tab', { name: /Доручення/ }).click()
-  const chooser = page.waitForEvent('filechooser')
+  // a picture copied in the browser and pasted
   await page.getByRole('button', { name: 'Завантажити картинку' }).click()
-  await (
-    await chooser
-  ).setFiles({ name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') })
+  await pasteImage(page, PNG)
   const send = dialog(page)
   await expect(send).toContainText('«Картинка до анонсу»')
   await send.getByRole('button', { name: 'Надіслати', exact: true }).click()

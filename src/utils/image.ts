@@ -1,3 +1,5 @@
+import { shallowRef } from 'vue'
+
 /**
  * A picture chosen by the user, made small enough to keep in the profile or a topic:
  * at most `size` px on the longer side (or a square of `size` px cut from the middle), as a JPEG data URL.
@@ -31,7 +33,7 @@ export async function resizeImage(
 }
 
 /** Opens the file dialog for one picture; null when nothing is chosen */
-export function pickImage(): Promise<File | null> {
+export function pickImageFile(): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input')
     input.type = 'file'
@@ -41,3 +43,35 @@ export function pickImage(): Promise<File | null> {
     input.click()
   })
 }
+
+/** the window that asks where the picture comes from (ImageSourceDialog), while it is open */
+export const imageRequest = shallowRef<((file: File | null) => void) | null>(null)
+
+/**
+ * One picture for a post, a material or a message: a file of the device, a picture copied
+ * (in the browser, «Копіювати зображення») and pasted, or one dragged in; null when nothing is chosen
+ */
+export function pickImage(): Promise<File | null> {
+  imageRequest.value?.(null)
+  return new Promise((resolve) => {
+    imageRequest.value = (file) => {
+      imageRequest.value = null
+      resolve(file)
+    }
+  })
+}
+
+/** the picture of the clipboard, read by the button (the browser may ask once); null when there is none */
+export async function clipboardImage(): Promise<File | null> {
+  const items = await navigator.clipboard.read()
+  for (const item of items) {
+    const type = item.types.find((kind) => kind.startsWith('image/'))
+    // no name: a pasted picture has none, and the archive takes the name for its title
+    if (type) return new File([await item.getType(type)], '', { type })
+  }
+  return null
+}
+
+/** the first picture of pasted or dropped files */
+export const imageOf = (files: FileList | null | undefined) =>
+  [...(files ?? [])].find((file) => file.type.startsWith('image/')) ?? null

@@ -1050,6 +1050,30 @@ describe('the posts of the channel', () => {
       { id: taskId, status: 'done' }
     ])
   })
+
+  it('a task answered goes to the one who asked, not to every publisher of the channel', async () => {
+    const { call, messages, clock } = await church()
+    const task = await call('POST', '/post-tasks', 'pastor', {
+      assigneeUid: 'musician-uid',
+      text: 'Картинка до Різдва',
+      kind: 'image'
+    })
+    const taskId = (task.body.task as { id: string }).id
+    const answer = await call('POST', '/posts', 'musician', {
+      kind: 'image',
+      post: { title: '', items: [], image: 'tg:file-id-00002' },
+      taskId
+    })
+    expect(answer.body.submission).toMatchObject({ status: 'approved', title: 'Картинка до Різдва', taskId })
+    const told = async (uid: string) =>
+      (await messages.forUser(uid, clock.now)).filter(
+        (message) => message.toUid === uid && message.text.includes('Картинка до Різдва')
+      )
+    expect(await told('pastor-uid')).toMatchObject([
+      { attachment: { kind: 'image', post: { image: 'tg:file-id-00002' } } }
+    ])
+    expect(await told('leader-uid')).toEqual([])
+  })
 })
 
 describe('a reader asks for the status of a servant', () => {

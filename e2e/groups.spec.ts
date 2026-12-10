@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 
-import { dialog, expect, openBible, signInLocally, test, withStores } from './fixtures'
+import { dialog, expect, openBible, openService, signInLocally, test, withStores } from './fixtures'
 
 /** today in the time zone of the browser: its day of the week has a group */
 const today = new Date()
@@ -202,7 +202,7 @@ async function signIn(page: Page) {
 /** the home groups are kept in the dashboard */
 async function openGroups(page: Page) {
   await signIn(page)
-  await page.getByRole('button', { name: 'Адміністрування' }).click()
+  await openService(page, 'Адміністрування')
   await page.locator('.admin-nav').getByText('Домашні групи').click()
 }
 

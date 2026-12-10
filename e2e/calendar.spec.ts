@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 
-import { dialog, expect, openBible, signInLocally, test, withStores } from './fixtures'
+import { dialog, expect, openBible, openService, signInLocally, test, withStores } from './fixtures'
 
 /** today of the browser: the calendar shows its month */
 const local = (date: Date) =>
@@ -307,7 +307,7 @@ test('a planner approves, gives roles, adds materials, and invites after creatin
     stores.notes.updateCurrentNoteText('Хліб і вино')
     await stores.notes.saveCurrentNote()
   })
-  await page.getByRole('button', { name: 'Календар служінь' }).click()
+  await openService(page, 'Календар служінь')
 
   // the applications on the left: the chosen one goes right by the arrow
   const communionCard = card(page, 'Причастя')
@@ -519,7 +519,7 @@ test('a planner approves, gives roles, adds materials, and invites after creatin
 test('a marathon of prayer: every hour a role of its own, with its people', async ({ page }) => {
   const posted = await fakeWorker(page, true)
   await signIn(page)
-  await page.getByRole('button', { name: 'Календар служінь' }).click()
+  await openService(page, 'Календар служінь')
   await page.getByRole('button', { name: 'Додати подію' }).click()
   const form = dialog(page)
   await form.locator('.v-select', { hasText: 'Служіння' }).first().click()
@@ -553,7 +553,7 @@ test('a pastor approves the materials of a service, or returns them; away, forwa
 }) => {
   const posted = await fakeWorker(page, true, true)
   await signIn(page)
-  await page.getByRole('button', { name: 'Календар служінь' }).click()
+  await openService(page, 'Календар служінь')
 
   // what waits for the pastor: above the calendar
   const pending = page.locator('.pending')

@@ -47,6 +47,7 @@ const iconAliases = {
   news: 'mdi-newspaper-variant-outline',
   /** «Моє»: the notes, the keywords and the topics of the user */
   mine: 'mdi-bookmark-multiple-outline',
+  service: 'mdi-hand-heart-outline',
   /** link a verse, topic or keyword to a note or verse (the + on a frame) */
   link: 'mdi-plus-circle-outline',
   /** unlink it */

@@ -8,6 +8,7 @@
       <HandoverBanner />
       <StatusRequestDialog />
       <StatusGrantedDialog />
+      <ImageSourceDialog />
 
       <component :is="view" v-if="view" />
     </v-main>
@@ -33,6 +34,7 @@ const ChannelPostDialog = defineAsyncComponent(() => import('@/components/Channe
 const HandoverBanner = defineAsyncComponent(() => import('@/components/HandoverBanner.vue'))
 const StatusRequestDialog = defineAsyncComponent(() => import('@/components/user/StatusRequestDialog.vue'))
 const StatusGrantedDialog = defineAsyncComponent(() => import('@/components/user/StatusGrantedDialog.vue'))
+const ImageSourceDialog = defineAsyncComponent(() => import('@/components/ImageSourceDialog.vue'))
 
 const views = {
   Home: defineAsyncComponent(() => import('@/views/Home.vue')),

@@ -93,5 +93,35 @@ export const common = {
     ua: 'Закрити',
     ru: 'Закрыть',
     en: 'Close'
+  },
+  imageTitle: {
+    ua: 'Додати картинку',
+    ru: 'Добавить картинку',
+    en: 'Add a picture'
+  },
+  imageHint: {
+    ua: 'Виберіть файл або вставте скопійовану картинку: у браузері — правою кнопкою «Копіювати зображення», тут — кнопкою чи Ctrl+V. Файл можна й перетягнути сюди.',
+    ru: 'Выберите файл или вставьте скопированную картинку: в браузере — правой кнопкой «Копировать изображение», здесь — кнопкой или Ctrl+V. Файл можно и перетащить сюда.',
+    en: 'Choose a file or paste a copied picture: in the browser, right-click «Copy image», here, the button or Ctrl+V. You can also drag a file here.'
+  },
+  imageFile: {
+    ua: 'Вибрати файл',
+    ru: 'Выбрать файл',
+    en: 'Choose a file'
+  },
+  imagePaste: {
+    ua: 'Вставити скопійовану',
+    ru: 'Вставить скопированную',
+    en: 'Paste the copied one'
+  },
+  imageNone: {
+    ua: 'Тут немає картинки. Скопіюйте саме зображення, а не посилання на нього.',
+    ru: 'Здесь нет картинки. Скопируйте само изображение, а не ссылку на него.',
+    en: 'There is no picture here. Copy the image itself, not its link.'
+  },
+  imageDenied: {
+    ua: 'Браузер не дав прочитати буфер обміну. Натисніть Ctrl+V.',
+    ru: 'Браузер не дал прочитать буфер обмена. Нажмите Ctrl+V.',
+    en: 'The browser did not let us read the clipboard. Press Ctrl+V.'
   }
 }

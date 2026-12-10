@@ -25,7 +25,7 @@
       </template>
     </v-tooltip>
 
-    <User :compact="compact" />
+    <User />
 
     <!-- not while the session is being restored: the button would flash for a moment before the avatar -->
     <template v-if="!user.signed && !user.restoring">
@@ -86,7 +86,8 @@
       </v-list>
     </v-menu>
 
-    <v-menu>
+    <!-- the translation: of the Bible read and searched (the verses of notes and topics have their own) -->
+    <v-menu v-if="bibleShown">
       <template #activator="{ props }">
         <!-- <ButtonTooltip
           v-bind="props"
@@ -173,13 +174,13 @@ const content = useContentStore()
 const user = useUserStore()
 const { common, header, pages } = storeToRefs(useLanguageStore())
 
-/** a phone with a signed in user: the calendar, the messages and the rest are in the menu of the avatar */
-const { smAndDown, height } = useDisplay()
+const { height } = useDisplay()
 /** the translations the user may read */
 const { translations } = useTranslations()
 /** a phone on its side: the header is lower, to leave room for the page */
 const low = computed(() => height.value < 500)
-const compact = computed(() => user.signed && smAndDown.value)
+/** the pages that show the Bible in the translation chosen */
+const bibleShown = computed(() => !app.page || app.page === 'bible' || app.page === 'search')
 
 const short = computed(() => app.viewportWidth < 600)
 

@@ -34,6 +34,11 @@ export const pages = {
     ru: 'Моё',
     en: 'Mine'
   },
+  service: {
+    ua: 'Служіння',
+    ru: 'Служение',
+    en: 'Service'
+  },
   notes: {
     ua: 'Нотатки',
     ru: 'Заметки',

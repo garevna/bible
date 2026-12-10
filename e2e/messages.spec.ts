@@ -1,6 +1,15 @@
 import type { Page, Route } from '@playwright/test'
 
-import { dialog, expect, openBible, signInLocally, test, withStores } from './fixtures'
+import {
+  chooseImageFile,
+  dialog,
+  expect,
+  openBible,
+  openService,
+  signInLocally,
+  test,
+  withStores
+} from './fixtures'
 
 /** a picture of one pixel */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
@@ -224,7 +233,7 @@ test('an answer is shown inside the message it answers; answered and waiting mes
   ]
   await fakeWorker(page, 'member', inbox)
   await signIn(page)
-  await page.getByRole('button', { name: 'Повідомлення' }).click()
+  await openService(page, 'Повідомлення')
 
   // two threads: the answer is inside the message it answers
   await expect(page.locator('.message')).toHaveCount(2)
@@ -315,7 +324,7 @@ test('an invitation is answered right in the message, a day at a time', async ({
     })
   })
   await signIn(page)
-  await page.getByRole('button', { name: 'Повідомлення' }).click()
+  await openService(page, 'Повідомлення')
 
   const card = page.locator('.message', { hasText: 'Ранкова молитва' })
   await expect(card.getByLabel('Чекає на відповідь')).toBeVisible()
@@ -410,11 +419,12 @@ test('a task is answered by a reply with a picture: it goes for the approval', a
   await card.getByRole('button', { name: 'Відповісти' }).click()
   const reply = dialog(page)
   await expect(reply).toContainText('Картинку буде зараховано як виконання доручення')
-  const chooser = page.waitForEvent('filechooser')
   await reply.getByRole('button', { name: 'Додати картинку' }).click()
-  await (
-    await chooser
-  ).setFiles({ name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') })
+  await chooseImageFile(page, {
+    name: 'cover.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(PNG, 'base64')
+  })
   await expect(reply.locator('.attachment img')).toBeVisible()
   await reply.getByRole('button', { name: 'Надіслати', exact: true }).click()
   await expect(dialog(page)).toContainText('Відповідь надіслано, а матеріал — на затвердження: Пастор')

@@ -173,7 +173,7 @@ test('«Моє»: the notes, the keywords and the topics pop up above it, each i
   await openBible(page)
   await signInLocally(page)
   const mine = footer(page).getByRole('button', { name: 'Моє' })
-  const dial = page.locator('.mine-dial')
+  const dial = page.locator('.footer-dial')
 
   await mine.click()
   await expect(dial.getByRole('button')).toHaveText(['Нотатки', 'Ключові слова', 'Теми'])
@@ -194,6 +194,10 @@ test('«Новини» invite to a home group; the request waits; the user is to
   const me: Record<string, unknown> = {}
   await fakeWorker(page, false, me)
   await signIn(page)
+  // a reader: «Служіння» has the calendar alone (the events open to everyone): it opens at once
+  await footer(page).getByRole('button', { name: 'Служіння' }).click()
+  await expect(page.locator('.view-title', { hasText: 'Календар служінь' })).toBeVisible()
+  await expect(page.locator('.footer-dial')).toHaveCount(0)
   await footer(page).getByRole('button', { name: 'Новини' }).click()
   const card = page.locator('.group-card')
   await expect(card).toContainText('Щотижневі зустрічі вдома')

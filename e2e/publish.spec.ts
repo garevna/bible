@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 
-import { dialog, expect, openBible, signInLocally, test, withStores } from './fixtures'
+import { chooseImageFile, dialog, expect, openBible, signInLocally, test, withStores } from './fixtures'
 
 /** The worker (see playwright.config.ts): its answers for a publisher or a reader */
 async function fakeWorker(page: Page, role: 'publisher' | 'reader') {
@@ -100,11 +100,8 @@ test('a picture is added to the head of the topic, kept, and published as a phot
     return canvas.toDataURL('image/png')
   })
 
-  const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Додати картинку' }).click()
-  await (
-    await chooser
-  ).setFiles({
+  await chooseImageFile(page, {
     name: 'head.png',
     mimeType: 'image/png',
     buffer: Buffer.from(dataUrl.split(',')[1]!, 'base64')

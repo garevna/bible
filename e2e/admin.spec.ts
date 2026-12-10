@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 
-import { dialog, expect, openBible, signInLocally, test, withStores } from './fixtures'
+import { dialog, expect, openBible, openService, signInLocally, test, withStores } from './fixtures'
 
 const role = (id: string, name: string, change: Record<string, unknown> = {}) => ({
   id,
@@ -263,7 +263,7 @@ async function signIn(page: Page) {
 
 async function openDashboard(page: Page) {
   await signIn(page)
-  await page.getByRole('button', { name: 'Адміністрування' }).click()
+  await openService(page, 'Адміністрування')
 }
 
 test('the sections on the left; ministers get roles, the readers are shown on request', async ({ page }) => {
@@ -684,7 +684,8 @@ test('a deputy asked to take the duties over answers on any page', async ({ page
     .toMatchObject({ body: { ministry: 'Канал ХХЦ', answer: 'accept' } })
   await expect(banner).toHaveCount(0)
   // the deputy leads now: the dashboard has their ministries
-  await expect(page.getByRole('button', { name: 'Адміністрування' })).toBeVisible()
+  await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Служіння' }).click()
+  await expect(page.locator('.footer-dial').getByRole('button', { name: 'Адміністрування' })).toBeVisible()
 })
 
 test('a role without functions of an administrator has no dashboard', async ({ page }) => {
@@ -700,7 +701,7 @@ test('a role without functions of an administrator has no dashboard', async ({ p
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 800 } })
 
-  test('the menu of the avatar has it all; the header keeps the language and the translation', async ({
+  test('«Служіння» at the bottom; the menu of the avatar; the header keeps the language and the translation', async ({
     page
   }) => {
     await fakeWorker(page, ['users'])
@@ -711,25 +712,31 @@ test.describe('phone', () => {
     await expect(page.getByRole('button', { name: 'Меню' })).toHaveCount(0)
     await expect(page.locator('.v-app-bar .mdi-book-cross')).toBeVisible()
 
+    // the menu of the avatar: the user's own things; the pages of the servants are in «Служіння»
     await page.getByRole('button', { name: 'E2E' }).click()
     const menu = page.locator('.v-overlay--active .v-list')
-    for (const item of ['Календар служінь', 'Повідомлення', 'Змінити фото', 'Вихід'])
+    for (const item of ['Змінити фото', 'Вихід'])
       await expect(menu.locator('.v-list-item', { hasText: item })).toBeVisible()
-    await menu.locator('.v-list-item', { hasText: 'Календар служінь' }).click()
-    await expect(page.locator('.view-title', { hasText: 'Календар служінь' })).toBeVisible()
-
-    // the page the user is on is marked in the menu and not opened again
-    await page.getByRole('button', { name: 'E2E' }).click()
-    await expect(menu.locator('.v-list-item', { hasText: 'Календар служінь' })).toHaveClass(
-      /v-list-item--active/
-    )
-    await expect(menu.locator('.v-list-item', { hasText: 'Повідомлення' })).not.toHaveClass(
-      /v-list-item--active/
-    )
+    await expect(menu.locator('.v-list-item', { hasText: 'Календар служінь' })).toHaveCount(0)
     await page.keyboard.press('Escape')
 
-    // the dashboard is on the panel
-    await page.getByRole('button', { name: 'Адміністрування' }).click()
+    // «Служіння»: its pages pop up above it; the page open now is lit, and the button stays lit
+    await openService(page, 'Календар служінь')
+    await expect(page.locator('.view-title', { hasText: 'Календар служінь' })).toBeVisible()
+    const service = page.locator('.v-bottom-navigation').getByRole('button', { name: 'Служіння' })
+    await expect(service).toHaveClass(/v-btn--active/)
+    await service.click()
+    const dial = page.locator('.footer-dial')
+    for (const item of ['Календар служінь', 'Повідомлення', 'Публікації', 'Адміністрування'])
+      await expect(dial.getByRole('button', { name: item })).toBeVisible()
+    await expect(dial.getByRole('button', { name: 'Календар служінь' })).toHaveClass(/dial-button--open/)
+    await expect(dial.getByRole('button', { name: 'Повідомлення' })).not.toHaveClass(/dial-button--open/)
+    await service.click()
+    await expect(dial).toBeHidden()
+
+    // the dashboard is in «Служіння» too, not on the panel
+    await expect(page.locator('.v-app-bar').getByRole('button', { name: 'Адміністрування' })).toHaveCount(0)
+    await openService(page, 'Адміністрування')
     await expect(page.locator('.section-pill', { hasText: 'Служителі' })).toBeVisible()
 
     // the ministers: the name only, a row opens by a click, no scrolling to the side

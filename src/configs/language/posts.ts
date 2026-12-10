@@ -15,9 +15,9 @@ export const posts = {
     en: 'Sent for approval to {name}. You will get a message when it is approved.'
   },
   answerSentQueue: {
-    ua: 'Надіслано адміністратору каналу.',
-    ru: 'Отправлено администратору канала.',
-    en: 'Sent to the administrator of the channel.'
+    ua: 'Надіслано {name} — тому, хто дав доручення.',
+    ru: 'Отправлено {name} — тому, кто дал поручение.',
+    en: 'Sent to {name}, who gave the task.'
   },
   noStorage: {
     ua: 'Сховище картинок ще не підключено — попросіть адміністратора каналу підключити його.',
@@ -65,9 +65,9 @@ export const posts = {
     en: 'Sent for approval to {name}. You will get a message when it is approved.'
   },
   pictureSentQueue: {
-    ua: 'Картинку надіслано адміністратору каналу.',
-    ru: 'Картинка отправлена администратору канала.',
-    en: 'Sent to the administrator of the channel.'
+    ua: 'Картинку надіслано {name} — тому, хто дав доручення.',
+    ru: 'Картинка отправлена {name} — тому, кто дал поручение.',
+    en: 'The picture is sent to {name}, who gave the task.'
   },
   choosePicture: {
     ua: 'Вибрати готову картинку',

@@ -22,10 +22,28 @@
       <h4 class="text-secondary">{{ current ? `#${current._id}` : '' }}</h4>
     </div>
 
-    <v-tabs v-model="mode" hide-slider density="comfortable" selected-class="app-tab--active" class="mb-4">
-      <v-tab value="verses" class="app-tab" prepend-icon="$verses">{{ text.toggleButtonVerses }}</v-tab>
-      <v-tab value="notes" class="app-tab" prepend-icon="$notes">{{ text.toggleButtonNotes }}</v-tab>
-    </v-tabs>
+    <!-- what a keyword links: the verses of the Bible or the notes of the user -->
+    <p class="hint">{{ text.linkHint }}</p>
+    <div class="d-flex align-center ga-3 mb-4">
+      <button type="button" class="mode" :class="{ 'mode--on': mode === 'verses' }" @click="mode = 'verses'">
+        <v-icon icon="$verses" size="small" />{{ text.toggleButtonVerses }}
+      </button>
+      <v-switch
+        v-model="mode"
+        true-value="notes"
+        false-value="verses"
+        inset
+        hide-details
+        density="compact"
+        color="secondary"
+        base-color="secondary"
+        class="flex-grow-0"
+        :aria-label="`${text.toggleButtonVerses} / ${text.toggleButtonNotes}`"
+      />
+      <button type="button" class="mode" :class="{ 'mode--on': mode === 'notes' }" @click="mode = 'notes'">
+        <v-icon icon="$notes" size="small" />{{ text.toggleButtonNotes }}
+      </button>
+    </div>
 
     <p v-if="!keywords.keywordList.length" class="text-medium-emphasis">{{ common.noData }}</p>
 
@@ -139,6 +157,24 @@ async function remove(keyword: Keyword) {
 </script>
 
 <style scoped>
+.hint {
+  color: var(--app-text-muted);
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--app-text-muted);
+}
+
+.mode--on {
+  color: rgb(var(--v-theme-secondary));
+  font-weight: 600;
+}
+
 .keyword-panel {
   border: solid 1px var(--app-border);
   margin-bottom: 4px;

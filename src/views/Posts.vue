@@ -480,7 +480,7 @@ const sendOwn = (post: TopicPost) =>
     await posts.submit(pickingKind.value, post, null, task.id)
     pictureSentText.value = task.approverName
       ? format(text.value.answerSentApprover, { name: task.approverName })
-      : text.value.answerSentQueue
+      : format(text.value.answerSentQueue, { name: task.byName })
     pictureSentDialog.value = true
   })
 
@@ -497,7 +497,7 @@ const sendPicture = () =>
     }
     pictureSentText.value = task.approverName
       ? format(text.value.pictureSentApprover, { name: task.approverName })
-      : text.value.pictureSentQueue
+      : format(text.value.pictureSentQueue, { name: task.byName })
     pictureSentDialog.value = true
   })
 

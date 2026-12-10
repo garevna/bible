@@ -2,7 +2,7 @@
   <span v-if="user.signed" class="d-flex align-center">
     <!--
       the avatar opens the menu of the user: the number, Telegram, the photo, signing out
-      (a phone: the calendar and the messages too); there is no profile page
+      (the calendar, the messages and the rest of the servants: «Служіння» at the bottom); there is no profile page
     -->
     <v-menu location="bottom end">
       <template #activator="{ props: menu }">
@@ -14,14 +14,8 @@
               class="avatar-button mr-2"
               :aria-label="user.displayName"
             >
-              <!-- a phone: the number of unread messages; a minister without a mobile number, or a leader
-                   with requests to join their group: a mark -->
-              <v-badge
-                :model-value="unreadHere > 0 || worker.needsPhone || worker.groupRequests > 0"
-                :content="unreadHere || undefined"
-                :dot="!unreadHere"
-                color="warning"
-              >
+              <!-- a minister without a mobile number, or a leader with requests to join their group: a mark -->
+              <v-badge :model-value="worker.needsPhone || worker.groupRequests > 0" dot color="warning">
                 <v-avatar size="36" color="secondary" class="user-avatar">
                   <!-- Google photos are not shown to pages that send a referrer -->
                   <img
@@ -43,40 +37,7 @@
       <v-list density="compact" bg-color="homefone" min-width="220">
         <v-list-item :title="user.displayName" :subtitle="user.userName ? (user.email ?? '') : ''" />
         <v-divider />
-        <!-- a phone: the calendar and the messages are here, not in the header -->
-        <template v-if="compact">
-          <v-list-item
-            v-if="worker.calendar"
-            prepend-icon="mdi-calendar-month-outline"
-            :title="calendarText.title"
-            v-bind="here('calendar')"
-            @click="app.setPage('calendar')"
-          />
-          <v-list-item
-            v-if="worker.canReceive"
-            prepend-icon="mdi-message-arrow-right"
-            :title="messagesText.title"
-            v-bind="here('messages')"
-            @click="app.setPage('messages')"
-          >
-            <template v-if="worker.unread" #append>
-              <v-badge :content="worker.unread" color="warning" inline />
-            </template>
-          </v-list-item>
-        </template>
-        <v-divider v-if="compact && worker.calendar" />
-        <!-- the posts of the channel: the servants; the number of what waits for the user -->
-        <v-list-item
-          v-if="worker.canReceive"
-          prepend-icon="mdi-bullhorn-outline"
-          :title="pages.posts"
-          v-bind="here('posts')"
-          @click="app.setPage('posts')"
-        >
-          <template v-if="posts.waiting" #append>
-            <v-badge :content="posts.waiting" color="warning" inline />
-          </template>
-        </v-list-item>
+        <!-- the calendar, the messages and the posts of the servants: «Служіння» at the bottom -->
         <!-- the app on the home screen of the phone, until it is there -->
         <v-list-item
           v-if="!installed"
@@ -151,56 +112,21 @@
     <ForwardDialog v-model="forwardDialog" />
     <InstallDialog v-model="installDialog" />
 
-    <!-- ministers: the schedule of ministries -->
-    <v-tooltip v-if="!compact && worker.calendar" :text="calendarText.title">
+    <!-- unread messages: seen at once (the messages are in «Служіння» at the bottom) -->
+    <v-tooltip v-if="worker.unread > 0 && app.page !== 'messages'" :text="messagesText.title">
       <template #activator="{ props: tooltip }">
-        <v-btn
-          v-bind="tooltip"
-          icon="mdi-calendar-month-outline"
-          :aria-label="calendarText.title"
-          :active="app.page === 'calendar'"
-          :class="{ 'pe-none': app.page === 'calendar' }"
-          @click="app.setPage('calendar')"
-        />
-      </template>
-    </v-tooltip>
-
-    <!-- ministers: the messages, with the number of unread ones -->
-    <v-tooltip v-if="!compact && worker.canReceive" :text="messagesText.title">
-      <template #activator="{ props: tooltip }">
-        <v-btn
-          v-bind="tooltip"
-          icon
-          :aria-label="messagesText.title"
-          :active="app.page === 'messages'"
-          :class="{ 'pe-none': app.page === 'messages' }"
-          @click="app.setPage('messages')"
-        >
-          <v-badge :model-value="worker.unread > 0" :content="worker.unread" color="warning" floating>
+        <v-btn v-bind="tooltip" icon :aria-label="messagesText.title" @click="app.setPage('messages')">
+          <v-badge :content="worker.unread" color="warning" floating>
             <v-icon icon="mdi-message-arrow-right" size="26" />
           </v-badge>
         </v-btn>
-      </template>
-    </v-tooltip>
-
-    <!-- administrators: the dashboard of the roles -->
-    <v-tooltip v-if="worker.hasDashboard" :text="admin.openDashboard">
-      <template #activator="{ props: tooltip }">
-        <v-btn
-          v-bind="tooltip"
-          icon="mdi-shield-account-outline"
-          :aria-label="admin.openDashboard"
-          :active="app.page === 'admin'"
-          :class="{ 'pe-none': app.page === 'admin' }"
-          @click="app.setPage('admin')"
-        />
       </template>
     </v-tooltip>
   </span>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import PhoneDialog from '@/components/PhoneDialog.vue'
@@ -213,29 +139,12 @@ import { useAppStore } from '@/stores/app'
 import { useLanguageStore } from '@/stores/language'
 import { useUserStore } from '@/stores/user'
 import { READER, useWorkerStore } from '@/stores/worker'
-import type { Page } from '@/types'
-import { pickImage, resizeImage } from '@/utils/image'
-
-/** compact: a phone, where the calendar and the messages are in the menu of the avatar too */
-const props = defineProps<{ compact?: boolean }>()
+import { pickImageFile, resizeImage } from '@/utils/image'
 
 const app = useAppStore()
 const user = useUserStore()
 const worker = useWorkerStore()
-const {
-  admin,
-  calendar: calendarText,
-  groups: groupsText,
-  header,
-  messages: messagesText,
-  pages
-} = storeToRefs(useLanguageStore())
-
-/** the number of unread messages on the avatar: a phone, where the messages are in its menu */
-const unreadHere = computed(() => (props.compact ? worker.unread : 0))
-
-/** the page the user is on: marked, and not opened again */
-const here = (page: Page) => (app.page === page ? { active: true, class: 'pe-none' } : {})
+const { groups: groupsText, header, messages: messagesText } = storeToRefs(useLanguageStore())
 
 /** the photo could not be loaded: show the initials instead */
 const broken = ref(false)
@@ -294,7 +203,7 @@ async function linkTelegram() {
 
 /** a small square photo goes into the profile, so it loads fast and offline too */
 async function uploadPhoto() {
-  const file = await pickImage()
+  const file = await pickImageFile()
   if (!file) return
   try {
     await user.updateUserAvatar(await resizeImage(file, { size: 128, square: true }))

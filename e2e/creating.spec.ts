@@ -97,7 +97,7 @@ test.describe('creating keywords, topics and notes', () => {
     ])
 
     // a note with the keyword
-    await page.getByRole('tab', { name: 'Нотатки' }).click()
+    await page.locator('.mode', { hasText: 'Нотатки' }).click()
     await page.getByRole('button', { name: 'Нова нотатка' }).click()
     await dialog(page).getByRole('textbox').first().fill('Про блаженства')
     await dialog(page).getByRole('button', { name: 'Зберегти' }).click()

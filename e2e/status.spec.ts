@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 
-import { dialog, expect, openBible, signInLocally, test, withStores } from './fixtures'
+import { dialog, expect, openBible, openService, signInLocally, test, withStores } from './fixtures'
 
 /** The worker (see playwright.config.ts): what /me says, and the requests the app sends */
 async function fakeWorker(page: Page, me: Record<string, unknown>) {
@@ -139,7 +139,7 @@ test('the first visit with the status given: congratulations and the service cha
 test('an administrator gives the status asked for in one click', async ({ page }) => {
   const requests = await fakeWorker(page, { role: 'admin', rights: { manage: ['users'] } })
   await signIn(page)
-  await page.getByRole('button', { name: 'Адміністрування' }).click()
+  await openService(page, 'Адміністрування')
   // the reader who asks is shown though the readers are hidden
   const row = page.locator('.users-table tbody tr', { hasText: 'Новенька' })
   await expect(row).toContainText('Просить статус служителя')

@@ -8,10 +8,15 @@ export interface FooterMenuItem {
   menu: Page
   /** the name of the footer item, when it is not the name of the page (a key of the texts of the pages) */
   label?: string
+  /** shown to the servants only */
+  servants?: boolean
 }
 
 /** «Моє»: the pages of the user's own notes, keywords and topics, popping up above its button */
 export const minePages: Page[] = ['notes', 'keywords', 'topics']
+
+/** «Служіння»: the pages of the servants, popping up above its button (each shown by the rights) */
+export const servicePages: Page[] = ['calendar', 'messages', 'posts', 'admin']
 
 export const footerMenu: FooterMenuItem[] = [
   { icon: '$bible', value: 'bible', component: 'Home', menu: 'bible' },
@@ -23,12 +28,17 @@ export const footerMenu: FooterMenuItem[] = [
   { icon: '', value: 'topics', component: 'Topics', menu: 'notes' },
   { icon: '', value: 'topic', component: 'Topic', menu: 'notes' },
   { icon: '$search', value: 'search', component: 'Search', menu: 'search' },
-  // opened from the header, administrators only
-  { icon: '', value: 'admin', component: 'Admin', menu: 'admin' },
-  // opened from the header, ministers only
-  { icon: '', value: 'messages', component: 'Messages', menu: 'messages' },
-  // ministers: the first page they see
-  { icon: '', value: 'calendar', component: 'Calendar', menu: 'calendar' },
-  // the posts of the channel: from the menu of the avatar
-  { icon: '', value: 'posts', component: 'Posts', menu: 'posts' }
+  // «Служіння», the servants: a click shows its pages above it; it stays lit on each of them
+  {
+    icon: '$service',
+    value: 'calendar',
+    component: 'Calendar',
+    menu: 'calendar',
+    label: 'service',
+    servants: true
+  },
+  { icon: '', value: 'messages', component: 'Messages', menu: 'calendar' },
+  { icon: '', value: 'posts', component: 'Posts', menu: 'calendar' },
+  // the administrators (and the leaders of ministries): from the header too
+  { icon: '', value: 'admin', component: 'Admin', menu: 'calendar' }
 ]
