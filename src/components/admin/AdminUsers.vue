@@ -433,7 +433,7 @@ defineExpose({ load })
 
 .user-email {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .nowrap {
@@ -456,7 +456,7 @@ defineExpose({ load })
   flex-wrap: wrap;
   gap: 4px 16px;
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .unverified {

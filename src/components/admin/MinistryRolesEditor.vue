@@ -170,7 +170,7 @@ function add() {
 
 .hint {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .role {

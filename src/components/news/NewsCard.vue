@@ -25,6 +25,7 @@
 import { computed, defineComponent, h } from 'vue'
 import { storeToRefs } from 'pinia'
 
+import CopyVerseButton from '@/components/CopyVerseButton.vue'
 import ConfirmButton from '@/components/ConfirmButton.vue'
 import StoredImage from '@/components/posts/StoredImage.vue'
 import { useContentStore } from '@/stores/content'
@@ -55,7 +56,8 @@ const VerseQuote = defineComponent({
   props: { verse: { type: Object as () => VersePost, required: true } },
   setup(quote) {
     return () =>
-      h('blockquote', { class: 'news-card__verse' }, [
+      h('blockquote', { class: 'news-card__verse verse-block' }, [
+        h(CopyVerseButton),
         `${quote.verse.text} `,
         quote.verse.id
           ? h(
@@ -81,8 +83,6 @@ const VerseQuote = defineComponent({
   background: var(--app-surface);
   padding: 16px;
   margin-bottom: 16px;
-  /* the older people of the church read it: a size easy to read */
-  font-size: 17px;
   line-height: 1.5;
 }
 
@@ -102,17 +102,13 @@ const VerseQuote = defineComponent({
 }
 
 .news-card :deep(.news-card__verse) {
-  border-left: solid 4px rgb(var(--v-theme-secondary));
-  background: rgb(var(--v-theme-secondary) / 8%);
-  border-radius: 4px;
-  padding: 8px 12px;
   margin: 8px 0;
 }
 
 .news-card :deep(.news-card__ref) {
   color: rgb(var(--v-theme-secondary));
   font-weight: 600;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .news-card :deep(button.news-card__ref) {

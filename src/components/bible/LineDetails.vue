@@ -15,7 +15,7 @@
     </template>
 
     <template v-if="content.currentLineId">
-      <blockquote class="verse-quote mb-6">{{ content.verse?.verse }}</blockquote>
+      <blockquote class="verse-block mb-6">{{ content.verse?.verse }}</blockquote>
 
       <v-window v-model="tab">
         <v-window-item value="keywords">
@@ -68,11 +68,4 @@ const reference = computed(() => {
 watch(dialog, (open) => !open && content.resetCurrentVerse())
 </script>
 
-<style scoped>
-.verse-quote {
-  border-left: solid 3px rgb(var(--v-theme-secondary));
-  padding: 4px 0 4px 12px;
-  color: var(--app-text);
-  font-size: 15px;
-}
-</style>
+<style scoped></style>

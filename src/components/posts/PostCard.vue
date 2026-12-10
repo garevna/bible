@@ -254,7 +254,7 @@ async function addImage() {
 
 .facts {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin: 2px 0 6px;
 }
 
@@ -276,7 +276,7 @@ async function addImage() {
   padding: 6px;
   border: solid 1px var(--app-border);
   border-radius: var(--app-radius);
-  font-size: 13px;
+  font-size: 14px;
   text-align: left;
 }
 

@@ -115,7 +115,7 @@ onMounted(() => user.signed && news.load())
 .news-days__count {
   margin-left: 8px;
   opacity: 0.7;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .news-note {

@@ -107,8 +107,19 @@ test.describe('signed in: verse details, notes and keywords', () => {
     await dialog(page).getByRole('button', { name: 'Додати', exact: true }).click()
 
     await openMine(page, 'Ключові слова')
-    await page.locator('.v-expansion-panel-title', { hasText: 'покоління' }).click()
-    await expect(page.locator('.v-expansion-panel-text .link-to-verse')).toHaveText(
+    await expect(page.locator('.keyword-row', { hasText: 'покоління' })).toContainText('1')
+    await page.locator('.keyword-row', { hasText: 'покоління' }).click()
+    await expect(page.locator('.keyword .link-to-verse')).toHaveText('(Куліш, Євангелия від сьв. Маттея 1:2)')
+    // the arrow: back to the list
+    await page.getByRole('button', { name: 'До списку' }).click()
+    await expect(page.locator('.keyword-row', { hasText: 'покоління' })).toBeVisible()
+
+    // the search: all the verses of a keyword at once, no words typed
+    await page.locator('.v-bottom-navigation').getByRole('button', { name: 'Пошук' }).click()
+    await page.getByRole('combobox', { name: 'Або за ключовим словом' }).click()
+    await page.locator('.v-overlay--active .v-list-item', { hasText: 'покоління (1)' }).click()
+    await expect(page.locator('.found-count')).toHaveText('1')
+    await expect(page.locator('.keyword-verse .link-to-verse')).toHaveText(
       '(Куліш, Євангелия від сьв. Маттея 1:2)'
     )
   })

@@ -214,14 +214,14 @@ async function reset() {
 .auth-button {
   height: 52px !important;
   border-radius: 10px;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 500;
   text-transform: none;
   letter-spacing: normal;
 }
 
 .forgot-link {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--app-text-muted);
 }
 

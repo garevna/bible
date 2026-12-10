@@ -30,9 +30,14 @@ export const keywords = {
     en: 'Notes'
   },
   linkHint: {
-    ua: 'Ключове слово пов’язує вірші Біблії та ваші нотатки на одну тему. Перемикач показує, що саме ви бачите й додаєте зараз.',
-    ru: 'Ключевое слово связывает стихи Библии и ваши заметки на одну тему. Переключатель показывает, что именно вы сейчас видите и добавляете.',
-    en: 'A keyword links Bible verses and your notes on one theme. The switch shows what you see and add now.'
+    ua: 'Ключові слова полегшують пошук нотаток і віршів у Біблії: виберіть слово — і одразу побачите всі вірші чи нотатки, пов’язані з ним.',
+    ru: 'Ключевые слова облегчают поиск заметок и стихов в Библии: выберите слово — и сразу увидите все стихи или заметки, связанные с ним.',
+    en: 'Keywords make it easier to find your notes and Bible verses: choose a word to see at once all the verses or notes linked to it.'
+  },
+  switchHint: {
+    ua: 'Перемикач показує вірші або нотатки з ключовим словом — і що саме ви додаєте до нього.',
+    ru: 'Переключатель показывает стихи или заметки с ключевым словом — и что именно вы к нему добавляете.',
+    en: 'The switch shows the verses or the notes with a keyword, and which of them you add to it.'
   },
   lineActionsTooltip: {
     ua: 'Вказати ключові слова для пошуку',

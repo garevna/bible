@@ -184,14 +184,14 @@ onMounted(() => canInvite.value && schedule.loadChoices().catch(() => undefined)
 <style scoped>
 .empty {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   padding: 8px 16px;
   margin: 0;
 }
 
 .label {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin: 0 0 4px;
 }
 

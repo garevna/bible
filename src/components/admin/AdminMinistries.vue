@@ -436,7 +436,7 @@ function openInvitations(event: ScheduleEvent) {
 
 .muted {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .details-row {
@@ -456,7 +456,7 @@ function openInvitations(event: ScheduleEvent) {
 
 .label {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin: 0;
 }
 
@@ -476,7 +476,7 @@ function openInvitations(event: ScheduleEvent) {
   flex-wrap: wrap;
   gap: 2px 14px;
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin-bottom: 4px;
 }
 
@@ -491,7 +491,7 @@ function openInvitations(event: ScheduleEvent) {
 
 .day__date {
   min-width: 130px;
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 

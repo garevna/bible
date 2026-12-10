@@ -135,7 +135,7 @@ function pickMinute(minute: string) {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--app-text);
   transition: background 0.15s;
 }

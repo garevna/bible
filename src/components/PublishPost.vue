@@ -124,7 +124,7 @@ const publishPost = () =>
   border-radius: var(--app-radius);
   padding: 12px 16px;
   margin-bottom: 12px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .telegram-photo {

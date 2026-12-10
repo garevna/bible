@@ -139,12 +139,12 @@ const kmText = (km: number) =>
 .hint,
 .muted {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .label {
   font-weight: 600;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .field {
@@ -166,7 +166,7 @@ const kmText = (km: number) =>
   position: absolute;
   top: 10px;
   right: 14px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: rgb(var(--v-theme-secondary));
 }

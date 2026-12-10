@@ -119,7 +119,7 @@ const listTitle = computed(() => {
   border-radius: var(--app-radius);
   color: #fff;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -161,7 +161,7 @@ const listTitle = computed(() => {
   position: absolute;
   top: 3px;
   right: 6px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .list-title {
@@ -172,7 +172,7 @@ const listTitle = computed(() => {
 
 @media (max-width: 480px) {
   .cell {
-    font-size: 13px;
+    font-size: 14px;
   }
 }
 </style>

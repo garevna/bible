@@ -60,7 +60,7 @@ const meets = computed(() => meetsText(props.group, localeOf(user.lang), text.va
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--app-text-muted);
 }
 </style>

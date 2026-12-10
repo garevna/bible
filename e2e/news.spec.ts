@@ -108,8 +108,10 @@ async function signIn(page: Page) {
 const footer = (page: Page) => page.locator('.v-bottom-navigation')
 
 test('the news by days: the new ones counted, read on the last day, a verse opened in the Bible', async ({
-  page
+  page,
+  context
 }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await fakeWorker(page)
   await signIn(page)
 
@@ -123,6 +125,12 @@ test('the news by days: the new ones counted, read on the last day, a verse open
   await expect(cards).toHaveCount(2)
   await expect(cards.first()).toContainText('Молитва о 7:00 у Zoom')
   await expect(cards.last().locator('.news-card__title')).toHaveText('Слово на тиждень')
+  // a verse is copied with its reference
+  await cards.first().getByRole('button', { name: 'Скопіювати вірш із посиланням' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'Книга родоводу Ісуса Христа (Мт 1:1)'
+  )
+  await expect(cards.first().getByRole('button', { name: 'Скопійовано' })).toBeVisible()
   // seen: nothing new any more
   await expect(footer(page).locator('.v-badge__badge')).toHaveCount(0)
   // a reader takes nothing out

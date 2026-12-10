@@ -19,10 +19,11 @@ test('deleting a topic or keyword warns about linked notes and unlinks them', as
   await expect(page.locator('.topic-row')).toHaveCount(0)
 
   await openMine(page, 'Ключові слова')
+  await page.locator('.keyword-row', { hasText: 'слово' }).click()
   await page.getByRole('button', { name: 'Видалити ключове слово', exact: true }).click()
   await expect(dialog(page)).toContainText('Посилання на «#слово» є в нотатках: 1')
   await dialog(page).getByRole('button', { name: 'Видалити' }).click()
-  await expect(page.locator('.v-expansion-panel')).toHaveCount(0)
+  await expect(page.locator('.keyword-row')).toHaveCount(0)
 
   const note = await readRecord(page, 'notes', noteId)
   expect(note.topics).toEqual([])

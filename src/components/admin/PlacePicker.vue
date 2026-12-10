@@ -208,6 +208,6 @@ onBeforeUnmount(() => map?.remove())
 
 .muted {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 </style>

@@ -34,7 +34,7 @@ const { common } = storeToRefs(useLanguageStore())
 .field-set > legend {
   color: rgb(var(--v-theme-secondary) / 50%);
   padding: 0 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: bold;
 }
 
@@ -50,7 +50,7 @@ const { common } = storeToRefs(useLanguageStore())
 
 .field-set__empty {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin: 0;
 }
 </style>

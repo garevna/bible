@@ -68,7 +68,7 @@ const { common } = storeToRefs(useLanguageStore())
 }
 
 .app-dialog__title {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
 }
 

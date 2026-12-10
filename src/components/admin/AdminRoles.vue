@@ -278,7 +278,7 @@ async function save() {
 
 .label {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin: 4px 0 0;
 }
 

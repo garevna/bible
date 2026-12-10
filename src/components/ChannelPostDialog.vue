@@ -40,7 +40,7 @@ const messages = computed(() =>
 
 <style scoped>
 .channel {
-  font-size: 15px;
+  font-size: 16px;
   margin-bottom: 12px;
 }
 
@@ -53,7 +53,7 @@ const messages = computed(() =>
   border-radius: var(--app-radius);
   padding: 12px 16px;
   margin-bottom: 12px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .telegram-message :deep(blockquote) {

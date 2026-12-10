@@ -107,7 +107,7 @@ async function pick(id: string) {
 
 .empty {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   padding: 8px 16px;
   margin: 0;
 }

@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import { deleteRecord, getAllKeys, getAllRecords, putRecord, searchNotes } from '@/db'
-import type { Keyword } from '@/types'
+import type { Keyword, Note } from '@/types'
 import { removeById } from '@/utils/array'
 
 import { useAppStore } from './app'
@@ -78,7 +78,16 @@ export const useKeywordsStore = defineStore('keywords', () => {
     return (await app.withProgress(() => searchNotes({ keyword }))) ?? []
   }
 
+  /** how many notes each keyword marks */
+  async function noteCounts() {
+    const counts: Record<string, number> = {}
+    for (const note of (await getAllRecords<Note>('notes')) ?? [])
+      for (const keyword of note.keywords ?? []) counts[keyword] = (counts[keyword] ?? 0) + 1
+    return counts
+  }
+
   return {
+    noteCounts,
     keywordList,
     searchResult,
     getFullList,

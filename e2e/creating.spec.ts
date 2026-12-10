@@ -72,7 +72,8 @@ test.describe('creating keywords, topics and notes', () => {
     await page.getByRole('button', { name: 'Нове ключове слово' }).click()
     await dialog(page).locator('input').fill('блаженство')
     await dialog(page).getByRole('button', { name: 'Додати', exact: true }).click()
-    await expect(page.locator('.v-expansion-panel-title', { hasText: 'блаженство' })).toBeVisible()
+    // a new keyword is open at once: its verses, the arrow back to the list
+    await expect(page.locator('.keyword__title')).toHaveText('#блаженство')
 
     // verses by reference: Matthew 5:3-4
     await page.getByRole('button', { name: 'Додати вірші' }).click()
@@ -104,6 +105,13 @@ test.describe('creating keywords, topics and notes', () => {
     const note = page.locator('.note', { hasText: 'Про блаженства' })
     await expect(note).toBeVisible()
     await expect(note.locator('.v-chip', { hasText: '#блаженство' })).toBeVisible()
+    // the number is of what the switch shows: one note here, two verses
+    await expect(page.locator('.keyword__head .count')).toHaveText('1')
+    await page.getByRole('button', { name: 'До списку' }).click()
+    const row = page.locator('.keyword-row', { hasText: 'блаженство' })
+    await expect(row.locator('.count')).toHaveText('1')
+    await page.locator('.mode', { hasText: 'Вірші' }).click()
+    await expect(row.locator('.count')).toHaveText('2')
   })
 
   test('the Topic page adds verses to the topic', async ({ page }) => {

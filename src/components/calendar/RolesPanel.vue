@@ -106,7 +106,7 @@ async function give(uid: string, role: string | null) {
 
 .empty {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin: 0;
 }
 </style>

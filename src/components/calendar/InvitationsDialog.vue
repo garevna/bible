@@ -161,7 +161,7 @@ async function send() {
 
 .label {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin: 0;
 }
 </style>

@@ -8,12 +8,14 @@
       {{ attachment.post.title || text.attached }}
     </div>
     <template v-for="(item, index) of attachment.post.items" :key="index">
-      <blockquote v-if="item.kind === 'verse'" class="attachment__verse">
+      <blockquote v-if="item.kind === 'verse'" class="attachment__verse verse-block">
+        <CopyVerseButton />
         {{ item.text }} <small>({{ item.ref }})</small>
       </blockquote>
       <template v-else>
         <p class="attachment__note">{{ item.text }}</p>
-        <blockquote v-for="(verse, line) of item.verses" :key="line" class="attachment__verse">
+        <blockquote v-for="(verse, line) of item.verses" :key="line" class="attachment__verse verse-block">
+          <CopyVerseButton />
           {{ verse.text }} <small>({{ verse.ref }})</small>
         </blockquote>
       </template>
@@ -25,6 +27,7 @@
 import StoredImage from '@/components/posts/StoredImage.vue'
 import { storeToRefs } from 'pinia'
 
+import CopyVerseButton from '@/components/CopyVerseButton.vue'
 import { useLanguageStore } from '@/stores/language'
 import type { Attachment } from '@/stores/worker'
 
@@ -53,11 +56,7 @@ const { messages: text } = storeToRefs(useLanguageStore())
 }
 
 .attachment__verse {
-  border-left: solid 3px rgb(var(--v-theme-secondary));
-  background: rgb(var(--v-theme-secondary) / 8%);
-  border-radius: 4px;
-  padding: 4px 10px;
-  margin: 4px 0;
+  margin: 8px 0;
 }
 
 .attachment__verse small {

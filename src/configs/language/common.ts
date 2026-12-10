@@ -94,6 +94,21 @@ export const common = {
     ru: 'Закрыть',
     en: 'Close'
   },
+  copyVerse: {
+    ua: 'Скопіювати вірш із посиланням',
+    ru: 'Скопировать стих со ссылкой',
+    en: 'Copy the verse with its reference'
+  },
+  copied: {
+    ua: 'Скопійовано',
+    ru: 'Скопировано',
+    en: 'Copied'
+  },
+  backToList: {
+    ua: 'До списку',
+    ru: 'К списку',
+    en: 'Back to the list'
+  },
   imageTitle: {
     ua: 'Додати картинку',
     ru: 'Добавить картинку',

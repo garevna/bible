@@ -299,7 +299,7 @@ defineExpose({ show: openDialog })
 <style scoped>
 .label {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin: 0 0 4px;
 }
 </style>

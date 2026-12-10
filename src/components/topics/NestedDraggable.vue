@@ -194,7 +194,7 @@ function canMove(event: { to: HTMLElement; draggedContext: { element: TopicItem 
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .note-text {

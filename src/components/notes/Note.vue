@@ -17,7 +17,10 @@
 
     <v-expand-transition>
       <div v-if="expanded">
-        <p v-for="verse of verses" :key="verse._id" class="note-verse" v-html="verse.html" />
+        <div v-for="verse of verses" :key="verse._id" class="note-verse verse-block">
+          <CopyVerseButton />
+          <span v-html="verse.html" />
+        </div>
       </div>
     </v-expand-transition>
 
@@ -44,6 +47,7 @@
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 
+import CopyVerseButton from '@/components/CopyVerseButton.vue'
 import ConfirmButton from '@/components/ConfirmButton.vue'
 import PublishPost from '@/components/PublishPost.vue'
 import SubmitPost from '@/components/posts/SubmitPost.vue'
@@ -95,14 +99,10 @@ async function remove() {
 
 .note-text {
   white-space: pre-wrap;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .note-verse {
-  border: solid 1px var(--app-border);
-  border-radius: 6px;
-  padding: 8px 12px;
   margin-bottom: 8px;
-  background: var(--app-surface);
 }
 </style>

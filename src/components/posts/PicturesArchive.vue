@@ -270,7 +270,7 @@ figcaption {
   display: flex;
   flex-direction: column;
   padding: 4px 8px 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .title {
@@ -282,7 +282,7 @@ figcaption {
 
 .muted {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .remove {

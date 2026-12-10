@@ -142,7 +142,7 @@ async function send() {
 .muted,
 .hint {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .hint {

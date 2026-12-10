@@ -211,7 +211,7 @@ const legend = computed(() => [
   position: absolute;
   top: 2px;
   right: 4px;
-  font-size: 10px;
+  font-size: 12px;
   opacity: 0.9;
 }
 

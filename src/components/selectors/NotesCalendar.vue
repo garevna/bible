@@ -209,7 +209,7 @@ watch([interval, length], () => range.value.from && pick(range.value.from))
 }
 
 .calendar__title {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
 }
 
@@ -236,7 +236,7 @@ watch([interval, length], () => range.value.from && pick(range.value.from))
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--app-text);
   transition: background 0.15s;
 }
@@ -284,6 +284,6 @@ watch([interval, length], () => range.value.from && pick(range.value.from))
 
 .calendar__days-label {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 </style>

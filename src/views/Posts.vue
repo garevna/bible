@@ -560,7 +560,7 @@ const giveTask = () =>
 
 .label {
   font-weight: 600;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .field {

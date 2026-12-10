@@ -1,6 +1,6 @@
 <template>
   <div class="page mx-auto" style="max-width: 760px">
-    <div class="d-flex align-center flex-wrap ga-2 mb-6">
+    <div class="d-flex align-center flex-wrap ga-2 mb-4">
       <PickerDialog
         icon="$addKeyword"
         :label="text.newKeyword"
@@ -18,13 +18,11 @@
           @keyup.enter="newKeyword.trim() && create()"
         />
       </PickerDialog>
-      <v-spacer />
-      <h4 class="text-secondary">{{ current ? `#${current._id}` : '' }}</h4>
     </div>
 
     <!-- what a keyword links: the verses of the Bible or the notes of the user -->
-    <p class="hint">{{ text.linkHint }}</p>
-    <div class="d-flex align-center ga-3 mb-4">
+    <p class="hint mb-4">{{ text.linkHint }}</p>
+    <div class="d-flex align-center ga-3">
       <button type="button" class="mode" :class="{ 'mode--on': mode === 'verses' }" @click="mode = 'verses'">
         <v-icon icon="$verses" size="small" />{{ text.toggleButtonVerses }}
       </button>
@@ -45,66 +43,77 @@
       </button>
     </div>
 
-    <p v-if="!keywords.keywordList.length" class="text-medium-emphasis">{{ common.noData }}</p>
+    <p class="hint mb-4">{{ text.switchHint }}</p>
 
-    <v-expansion-panels v-model="panel" variant="accordion" bg-color="transparent">
-      <v-expansion-panel
-        v-for="keyword in sortedKeywords"
-        :key="keyword._id"
-        :value="keyword._id"
-        elevation="0"
-        class="keyword-panel mt-1"
-      >
-        <v-expansion-panel-title>
-          <DeleteLinkedButton
-            :id="keyword._id"
-            :name="`#${keyword._id}`"
-            field="keywords"
-            :tooltip="text.deleteKeyword"
-            @confirm="remove(keyword)"
+    <!-- one keyword: its verses or its notes, in the place of the list; the arrow goes back -->
+    <section v-if="current" class="keyword">
+      <div class="keyword__head">
+        <v-btn
+          icon="mdi-arrow-left"
+          variant="text"
+          size="small"
+          :aria-label="common.backToList"
+          @click="openId = null"
+        />
+        <h3 class="keyword__title">#{{ current._id }}</h3>
+        <span class="count">{{ countOf(current) }}</span>
+        <v-spacer />
+        <DeleteLinkedButton
+          :id="current._id"
+          :name="`#${current._id}`"
+          field="keywords"
+          :tooltip="text.deleteKeyword"
+          @confirm="remove(current)"
+        />
+      </div>
+
+      <template v-if="mode === 'verses'">
+        <p v-if="!content.listOfVerses.length" class="hint">{{ common.nothing }}</p>
+        <div v-for="verse in content.listOfVerses" :key="verse._id" class="d-flex align-start keyword-verse">
+          <ButtonTooltip
+            icon="$remove"
+            color="delete"
+            small
+            class="delete-icon mr-2 mt-2"
+            :text="text.removeFromListTooltip"
+            @click="keywords.removeKeywordFromVerse(current._id, verse._id).then(load)"
           />
-          <span class="ml-1">{{ keyword._id }}</span>
-          <v-chip size="x-small" class="ml-2">
-            {{ keyword.refs.length }}
-          </v-chip>
-        </v-expansion-panel-title>
+          <div class="verse-block flex-grow-1">
+            <CopyVerseButton />
+            <span v-html="verse.html" />
+          </div>
+        </div>
+        <AddVerses :label="notesText.addVerses" class="mt-2" @add="addVerses(current._id, $event)" />
+      </template>
 
-        <v-expansion-panel-text>
-          <!-- verses of the keyword -->
-          <template v-if="mode === 'verses'">
-            <div
-              v-for="verse in content.listOfVerses"
-              :key="verse._id"
-              class="d-flex align-start keyword-verse"
-            >
-              <ButtonTooltip
-                icon="$remove"
-                color="delete"
-                small
-                class="delete-icon mr-2 mt-1"
-                :text="text.removeFromListTooltip"
-                @click="keywords.removeKeywordFromVerse(keyword._id, verse._id).then(load)"
-              />
-              <p class="flex-grow-1 my-0" v-html="verse.html" />
-            </div>
-            <AddVerses :label="notesText.addVerses" class="mt-2" @add="addVerses(keyword._id, $event)" />
-          </template>
+      <template v-else>
+        <Note v-for="note in keywordNotes" :key="note._id" :note="note" @removed="load" @changed="load" />
+        <CreateNote :label="notesText.newNote" :keyword-id="current._id" @saved="load" />
+      </template>
+    </section>
 
-          <!-- notes with the keyword -->
-          <template v-else>
-            <Note v-for="note in keywordNotes" :key="note._id" :note="note" @removed="load" @changed="load" />
-            <CreateNote :label="notesText.newNote" :keyword-id="keyword._id" @saved="load" />
-          </template>
-        </v-expansion-panel-text>
-      </v-expansion-panel>
-    </v-expansion-panels>
+    <!-- the keywords: a plain list; a click opens one -->
+    <template v-else>
+      <p v-if="!keywords.keywordList.length" class="hint">{{ common.noData }}</p>
+      <ul class="keyword-list">
+        <li v-for="keyword in sortedKeywords" :key="keyword._id">
+          <button type="button" class="keyword-row" @click="openId = keyword._id">
+            <span class="keyword-row__name">{{ keyword._id }}</span>
+            <span class="count">{{ countOf(keyword) }}</span>
+            <v-spacer />
+            <v-icon icon="mdi-chevron-right" size="small" class="keyword-row__arrow" />
+          </button>
+        </li>
+      </ul>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
+import CopyVerseButton from '@/components/CopyVerseButton.vue'
 import ButtonTooltip from '@/components/ButtonTooltip.vue'
 import DeleteLinkedButton from '@/components/DeleteLinkedButton.vue'
 import CreateNote from '@/components/notes/CreateNote.vue'
@@ -121,19 +130,32 @@ const keywords = useKeywordsStore()
 const { common, keywords: text, notes: notesText } = storeToRefs(useLanguageStore())
 
 const mode = ref<'verses' | 'notes'>('verses')
-const panel = ref<string | null>(null)
+/** the keyword open now; none: the list */
+const openId = ref<string | null>(null)
 const keywordNotes = ref<NoteRecord[]>([])
 const newKeyword = ref('')
+/** how many notes each keyword marks */
+const noteCounts = ref<Record<string, number>>({})
 
 const sortedKeywords = computed(() => [...keywords.keywordList].sort((a, b) => a._id.localeCompare(b._id)))
-const current = computed(() => keywords.keywordList.find((keyword) => keyword._id === panel.value) ?? null)
+const current = computed(() => keywords.keywordList.find((keyword) => keyword._id === openId.value) ?? null)
 
-/** Loads the verses or notes of the expanded keyword */
+/** the number of what the switch shows: verses or notes */
+const countOf = (keyword: Keyword) =>
+  mode.value === 'verses' ? keyword.refs.length : (noteCounts.value[keyword._id] ?? 0)
+
+const countNotes = async () => (noteCounts.value = await keywords.noteCounts())
+onMounted(countNotes)
+
+/** Loads the verses or notes of the open keyword */
 async function load() {
   const keyword = current.value
   if (!keyword) return
   if (mode.value === 'verses') await content.getListOfVerses(keyword.refs)
-  else keywordNotes.value = await keywords.getKeywordNotes(keyword._id)
+  else {
+    keywordNotes.value = await keywords.getKeywordNotes(keyword._id)
+    await countNotes()
+  }
 }
 
 watch([current, mode], load)
@@ -142,7 +164,7 @@ async function create() {
   const name = newKeyword.value.trim()
   await keywords.createKeyword(name)
   newKeyword.value = ''
-  panel.value = name
+  openId.value = name
 }
 
 async function addVerses(keyword: string, verseIds: string[]) {
@@ -151,8 +173,9 @@ async function addVerses(keyword: string, verseIds: string[]) {
 }
 
 async function remove(keyword: Keyword) {
-  if (panel.value === keyword._id) panel.value = null
+  openId.value = null
   await keywords.deleteKeyword(keyword)
+  await countNotes()
 }
 </script>
 
@@ -167,6 +190,7 @@ async function remove(keyword: Keyword) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  font-size: 16px;
   color: var(--app-text-muted);
 }
 
@@ -175,24 +199,58 @@ async function remove(keyword: Keyword) {
   font-weight: 600;
 }
 
-.keyword-panel {
-  border: solid 1px var(--app-border);
-  margin-bottom: 4px;
-  border-radius: var(--app-radius) !important;
+.keyword-list {
+  list-style: none;
+  padding: 0;
 }
-/* .v-expansion-panel.keyword-panel::before {
-  content: '⛔';
-  position: absolute;
-  top: -16px;
-  right: -12px;
-  font-size: 20px;
-} */
 
-.keyword-verse + .keyword-verse {
+.keyword-list li + li {
   border-top: solid 1px var(--app-border-light);
 }
 
-.keyword-verse {
-  padding: 4px 0;
+.keyword-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 8px;
+  font-size: 16px;
+  text-align: left;
+  border-radius: var(--app-radius);
+}
+
+.keyword-row:hover {
+  background: rgba(var(--v-theme-secondary), 0.06);
+}
+
+.keyword-row__arrow {
+  color: var(--app-text-muted);
+}
+
+.count {
+  min-width: 24px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: rgba(var(--v-theme-secondary), 0.12);
+  color: rgb(var(--v-theme-secondary));
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.keyword__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px -8px;
+}
+
+.keyword__title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.keyword-verse + .keyword-verse {
+  margin-top: 8px;
 }
 </style>

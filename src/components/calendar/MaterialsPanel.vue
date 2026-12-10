@@ -190,7 +190,7 @@ async function mark(name: string, kind: string, done: boolean) {
 }
 
 .initials {
-  font-size: 11px;
+  font-size: 12px;
   color: white;
 }
 
@@ -201,7 +201,7 @@ async function mark(name: string, kind: string, done: boolean) {
 
 .empty {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin: 4px 0 0;
 }
 </style>

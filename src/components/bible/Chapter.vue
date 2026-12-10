@@ -186,7 +186,7 @@ onBeforeUnmount(() => {
   display: inline-block;
   min-width: 32px;
   margin: 0 8px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   border-radius: 4px;
   padding: 2px 4px;

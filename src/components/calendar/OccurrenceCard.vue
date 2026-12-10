@@ -351,7 +351,7 @@ const answer = (member: Participant, as: 'main' | 'backup', reply: 'confirm' | '
 
 .time {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
   min-width: 52px;
 }
@@ -365,7 +365,7 @@ const answer = (member: Participant, as: 'main' | 'backup', reply: 'confirm' | '
   flex-wrap: wrap;
   gap: 2px 12px;
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .description {

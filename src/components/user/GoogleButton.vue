@@ -33,7 +33,7 @@ const emit = defineEmits<{ click: [] }>()
   border-radius: 10px;
   border-color: #ddd;
   color: #333;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 500;
   text-transform: none;
   letter-spacing: normal;

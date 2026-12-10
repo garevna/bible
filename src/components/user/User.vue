@@ -230,7 +230,7 @@ async function uploadPhoto() {
 }
 
 .initials {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--app-on-primary);
 }

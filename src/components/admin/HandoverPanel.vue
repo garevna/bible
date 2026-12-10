@@ -122,7 +122,7 @@ const dayText = (day: string) => fullDateFormat(new Date(`${day}T12:00:00`), loc
 
 .hint {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .field {

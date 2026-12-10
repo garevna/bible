@@ -241,7 +241,7 @@ const langIcon = computed(
   top: 48px;
   padding: 2px 16px 4px;
   border-radius: 0 0 8px 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .view-title__icon {

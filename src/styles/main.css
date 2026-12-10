@@ -9,11 +9,24 @@ html {
 
 .v-application {
   font-family: var(--app-font-main);
+  /* the size of the text by default: the rest of the scale is below (p) */
+  font-size: 16px;
 }
 
+/*
+ * the sizes of the text, and no others:
+ * 12px — counts and marks; 14px — hints, dates, who and when; 16px — the text itself (verses, notes,
+ * messages, rows of lists); 18px — titles of cards, windows and sections; 20px — the largest titles.
+ * A paragraph takes the size of its block: a card set larger (the news) stays larger in all its parts.
+ */
 p {
-  font-size: 14px;
   margin-bottom: 8px;
+}
+
+/* a link made of a button (a verse to open): the letters of the text around it, not of the system */
+button {
+  font: inherit;
+  color: inherit;
 }
 
 /* the reference of a verse from another translation than the chosen one: not a link */
@@ -46,6 +59,31 @@ p {
 .link-to-verse:hover::after {
   transform: scaleX(1);
   transform-origin: bottom left;
+}
+
+/* a verse of the Bible (the news, a keyword, a note, a message…): one look everywhere, a green bar on its left */
+.verse-block {
+  position: relative;
+  border-left: solid 4px rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-primary) / 6%);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
+/* the button that copies the verse with its reference: in the top right corner, the text kept clear of it */
+.verse-block:has(> .verse-copy) {
+  padding-right: 40px;
+}
+
+.verse-block > .verse-copy {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  opacity: 0.6;
+}
+
+.verse-block > .verse-copy:hover {
+  opacity: 1;
 }
 
 .delete-icon {
@@ -100,7 +138,7 @@ p {
 
 .v-pagination__item .v-btn {
   border: solid 1px var(--app-border);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 ::-webkit-scrollbar {
