@@ -168,7 +168,8 @@ onBeforeUnmount(() => {
 }
 
 .chapter td {
-  vertical-align: middle;
+  /* the number and the buttons level with the first line of the verse */
+  vertical-align: top;
   padding: 6px 0;
 }
 

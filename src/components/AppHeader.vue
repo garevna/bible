@@ -62,7 +62,7 @@
               v-bind="{ ...menu, ...tooltip }"
               icon
               size="default"
-              class="ml-2"
+              class="ml-2 mr-2"
               :aria-label="common.langMenuTooltip"
             >
               <img :src="langIcon" alt="lang" width="28" height="24" style="border-radius: 50%" />
@@ -80,59 +80,6 @@
         >
           <template #prepend>
             <img :src="item.icon" alt="" width="28" class="mr-3" />
-          </template>
-          <v-list-item-title>{{ item.text[user.lang] }}</v-list-item-title>
-        </v-list-item>
-      </v-list>
-    </v-menu>
-
-    <!-- the translation: of the Bible read and searched (the verses of notes and topics have their own) -->
-    <v-menu v-if="bibleShown">
-      <template #activator="{ props }">
-        <!-- <ButtonTooltip
-          v-bind="props"
-          icon="$bibleVersion"
-          size="medium"
-          class="text-white ml-3 mr-5"
-          :aria-label="header.translationMenu"
-          :text="header.translationMenu"
-        /> -->
-        <v-icon
-          v-bind="props"
-          icon="mdi-book-cross"
-          size="large"
-          class="mr-5 ml-3 text-white"
-          :aria-label="header.translationMenu"
-          :tooltip="header.translationMenu"
-        />
-      </template>
-
-      <v-list density="compact" bg-color="homefone">
-        <v-list-item
-          v-for="item of translations"
-          :key="item.value"
-          :active="item.value === user.translation"
-          @click="content.switchTranslation(item.value)"
-        >
-          <!-- free to use, or a warning: permission is needed -->
-          <template #prepend>
-            <v-tooltip
-              :text="
-                item.rights ? item.rights[user.lang] : (item.notice?.[user.lang] ?? header.translationFree)
-              "
-              location="start"
-              max-width="360"
-            >
-              <template #activator="{ props: tooltip }">
-                <v-icon
-                  v-bind="tooltip"
-                  :icon="item.rights ? 'mdi-file-document-alert-outline' : 'mdi-file-document-check-outline'"
-                  :color="item.rights ? 'warning' : 'primary'"
-                  :class="item.rights ? 'translation-rights--warning' : 'translation-rights--free'"
-                  class="mr-3"
-                />
-              </template>
-            </v-tooltip>
           </template>
           <v-list-item-title>{{ item.text[user.lang] }}</v-list-item-title>
         </v-list-item>
@@ -158,10 +105,8 @@ import langFallbackIcon from '@/assets/lang.svg'
 import logo from '@/assets/logo.png'
 import User from '@/components/user/User.vue'
 // import ButtonTooltip from '@/components/ButtonTooltip.vue'
-import { useTranslations } from '@/composables/useTranslations'
 import { footerMenu, langMenuItems } from '@/configs'
 import { useAppStore } from '@/stores/app'
-import { useContentStore } from '@/stores/content'
 import { useLanguageStore } from '@/stores/language'
 import { useUserStore } from '@/stores/user'
 import type { Page } from '@/types'
@@ -170,17 +115,12 @@ const signIn = defineModel<boolean>('signIn', { default: false })
 // const signUp = defineModel<boolean>('signUp', { default: false })
 
 const app = useAppStore()
-const content = useContentStore()
 const user = useUserStore()
 const { common, header, pages } = storeToRefs(useLanguageStore())
 
 const { height } = useDisplay()
-/** the translations the user may read */
-const { translations } = useTranslations()
 /** a phone on its side: the header is lower, to leave room for the page */
 const low = computed(() => height.value < 500)
-/** the pages that show the Bible in the translation chosen */
-const bibleShown = computed(() => !app.page || app.page === 'bible' || app.page === 'search')
 
 const short = computed(() => app.viewportWidth < 600)
 

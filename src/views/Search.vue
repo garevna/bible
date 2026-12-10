@@ -17,12 +17,16 @@
       autofocus
     />
 
-    <v-chip-group v-model="search.scope" mandatory selected-class="text-secondary" class="my-2">
-      <v-chip value="all" filter>{{ text.scopeAll }}</v-chip>
-      <v-chip value="old" filter>{{ text.scopeOld }}</v-chip>
-      <v-chip value="new" filter>{{ text.scopeNew }}</v-chip>
-      <v-chip v-if="content.book" value="book" filter>{{ content.book.title }}</v-chip>
-    </v-chip-group>
+    <!-- where to look, and in which translation (the one read now) -->
+    <div class="d-flex align-center flex-wrap ga-2 my-2">
+      <v-chip-group v-model="search.scope" mandatory selected-class="text-secondary" class="flex-grow-1">
+        <v-chip value="all" filter>{{ text.scopeAll }}</v-chip>
+        <v-chip value="old" filter>{{ text.scopeOld }}</v-chip>
+        <v-chip value="new" filter>{{ text.scopeNew }}</v-chip>
+        <v-chip v-if="content.book" value="book" filter>{{ content.book.title }}</v-chip>
+      </v-chip-group>
+      <TranslationPicker />
+    </div>
 
     <!-- the keywords of the user: all the verses marked with one, at once (no words to type) -->
     <v-autocomplete
@@ -79,6 +83,7 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import CopyVerseButton from '@/components/CopyVerseButton.vue'
+import TranslationPicker from '@/components/bible/TranslationPicker.vue'
 import { useContentStore } from '@/stores/content'
 import { useKeywordsStore } from '@/stores/keywords'
 import { useLanguageStore } from '@/stores/language'

@@ -707,10 +707,11 @@ test.describe('phone', () => {
     await fakeWorker(page, ['users'])
     await signIn(page)
 
-    // no row of buttons, no menu of its own: the avatar, the dashboard, the language, the translation
+    // no row of buttons, no menu of its own: the avatar and the language; the translation is above the text
     await expect(page.getByRole('button', { name: 'Вихід' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Меню' })).toHaveCount(0)
-    await expect(page.locator('.v-app-bar .mdi-book-cross')).toBeVisible()
+    await expect(page.locator('.v-app-bar .mdi-book-cross')).toHaveCount(0)
+    await expect(page.locator('.translation-picker')).toBeVisible()
 
     // the menu of the avatar: the user's own things; the pages of the servants are in «Служіння»
     await page.getByRole('button', { name: 'E2E' }).click()

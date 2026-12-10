@@ -1,6 +1,7 @@
-import type { Localized } from '@/types'
+import type { Lang, Localized } from '@/types'
 
 /**
+ * lang: the language of the text: the menu groups the translations by it;
  * short: the abbreviation of the translation, first in the reference of a verse: "(СП, Бытие 1:3)";
  * rights: set when the text may not be used freely: what is wrong and what to do (the menu shows a warning);
  * notice: what the license of a free text asks to show (the menu shows it in the tooltip);
@@ -9,6 +10,8 @@ import type { Localized } from '@/types'
  */
 export const translationMenuItems: {
   value: string
+  /** the language of the text (not of the interface) */
+  lang: Lang
   text: Localized
   short: string
   json: string
@@ -18,6 +21,7 @@ export const translationMenuItems: {
 }[] = [
   {
     value: 'ohienko',
+    lang: 'ua',
     text: {
       ua: 'Переклад І. Огієнка',
       ru: 'Перевод И. Огиенко',
@@ -34,6 +38,7 @@ export const translationMenuItems: {
   {
     // the old name of the value stays: it is kept in the profiles of the users who chose it
     value: 'homenko',
+    lang: 'ua',
     text: {
       ua: 'Біблія в перекладі П. Куліша та І. Пулюя (1905)',
       ru: 'Библия в переводе П. Кулиша и И. Пулюя (1905)',
@@ -44,6 +49,7 @@ export const translationMenuItems: {
   },
   {
     value: 'npu',
+    lang: 'ua',
     text: {
       ua: 'Новий Переклад Українською (Новий Завіт і Псалми)',
       ru: 'Новый перевод на украинский (Новый Завет и Псалмы)',
@@ -60,6 +66,7 @@ export const translationMenuItems: {
   },
   {
     value: 'synodal',
+    lang: 'ru',
     text: {
       ua: 'Синодальний переклад (ru)',
       ru: 'Синодальный перевод (ru)',
@@ -71,6 +78,7 @@ export const translationMenuItems: {
   {
     // licensed on the YouVersion Platform (Biblica): read online, a chapter at a time
     value: 'nrt',
+    lang: 'ru',
     text: {
       ua: 'Новий російський переклад (ru, онлайн)',
       ru: 'Новый русский перевод (ru, онлайн)',
@@ -87,6 +95,7 @@ export const translationMenuItems: {
   },
   {
     value: 'asv',
+    lang: 'en',
     text: {
       ua: 'Американська стандартна версія',
       ru: 'Американская стандартная версия',
@@ -97,6 +106,7 @@ export const translationMenuItems: {
   },
   {
     value: 'kjv',
+    lang: 'en',
     text: {
       ua: 'Біблія короля Якова: Чисте Кембриджське видання',
       ru: 'Библия короля Якова: Чистое Кембриджское издание',
@@ -107,6 +117,7 @@ export const translationMenuItems: {
   },
   {
     value: 'web',
+    lang: 'en',
     text: {
       ua: 'Всесвітня англійська Біблія',
       ru: 'Всемирная английская Библия',

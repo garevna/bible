@@ -27,7 +27,7 @@ test('a translation read online: the books and one chapter from the worker, its 
   })
 
   await openBible(page)
-  await page.locator('.v-app-bar .mdi-book-cross').click()
+  await page.locator('.translation-picker').click()
   await page.locator('.v-overlay--active .v-list-item', { hasText: 'Новий російський переклад' }).click()
 
   await expect(page.getByRole('heading', { name: 'От Матфея' })).toBeVisible()

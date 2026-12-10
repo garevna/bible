@@ -1,9 +1,12 @@
 <template>
   <div ref="book" class="mx-auto" style="max-width: 960px">
-    <div class="d-flex flex-wrap align-center ga-2 px-2">
-      <v-btn icon="$back" variant="text" color="secondary" @click="content.resetBook()" />
-      <v-icon size="large" color="secondary">mdi-book-open-variant</v-icon>
-      <h3 class="text-secondary">{{ content.bookTitle }}</h3>
+    <!-- two items: back to the books with the title of this one, and the chapter -->
+    <div class="d-flex align-center justify-space-between ga-2">
+      <div class="d-flex align-center ga-2 book-title">
+        <v-btn icon="$back" variant="text" color="secondary" @click="content.resetBook()" />
+        <v-icon size="large" color="secondary">mdi-book-open-variant</v-icon>
+        <h3 class="text-secondary">{{ content.bookTitle }}</h3>
+      </div>
 
       <!-- any chapter at once: all their numbers, one tap (a book may have 150) -->
       <v-menu v-if="content.chapters" v-model="choosing" :close-on-content-click="false" location="bottom">
@@ -12,7 +15,7 @@
             v-bind="activator"
             variant="tonal"
             color="buttons"
-            class="text-none chapter-button"
+            class="text-none chapter-button flex-shrink-0"
             append-icon="mdi-chevron-down"
             :aria-label="text.chooseChapter"
           >
@@ -87,6 +90,11 @@ function choose(number: number) {
 </script>
 
 <style scoped>
+/* a long title wraps, the chapter keeps its place on the right */
+.book-title {
+  min-width: 0;
+}
+
 .chapters-card {
   max-width: min(480px, calc(100vw - 32px));
 }

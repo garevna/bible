@@ -10,8 +10,12 @@ test.describe('reading the Bible', () => {
   })
 
   test('a guest sees the free translations only (not those that need a permission)', async ({ page }) => {
-    await page.locator('.v-app-bar .mdi-book-cross').click()
+    // the translation read now: its short name above the text, the flag of its language
+    await expect(page.locator('.translation-picker')).toHaveText('Куліш')
+    await page.locator('.translation-picker').click()
     const menu = page.locator('.v-overlay--active .v-list')
+    // by the language of the text
+    await expect(menu.locator('.v-list-subheader')).toHaveText(['Українська', 'Англійська', 'Російська'])
     await expect(menu.locator('.v-list-item', { hasText: 'Куліша' })).toBeVisible()
     await expect(menu.locator('.v-list-item', { hasText: 'Синодальний переклад' })).toBeVisible()
     await expect(menu.locator('.v-list-item', { hasText: 'Огієнка' })).toHaveCount(0)
