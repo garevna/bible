@@ -33,7 +33,7 @@ import {
 import { d1Schedule, localDay, type ScheduleStore } from './schedule'
 import { deleteExpiredUserKeys, moveUsers, usersStore } from './userStore'
 import { cached, remoteBooks, remoteChapter, REMOTE_BIBLES, RemoteError } from './remoteBible'
-import { dateInWords, handleSchedule, type ScheduleContext } from './scheduleRoutes'
+import { dateInWords, handleSchedule, remindGatherings, type ScheduleContext } from './scheduleRoutes'
 import { d1Pictures, type PicturesStore } from './pictures'
 import { d1Topics, getTopicsSettings, handleTopics, setTopicsSettings, type TopicsStore } from './groupTopics'
 import {
@@ -308,7 +308,9 @@ const ROUTES = [
   /^(POST|DELETE) \/schedule\/team$/,
   /^POST \/schedule\/invitations$/,
   /^POST \/schedule\/(apply|approve|unapprove|role|answer|announce|guest)$/,
-  /^PUT \/schedule\/days$/
+  /^PUT \/schedule\/days$/,
+  /^(POST|PUT|DELETE) \/schedule\/services(\/[^/]+)?$/,
+  /^PUT \/schedule\/plans$/
 ]
 
 const DAY = 24 * 60 * 60 * 1000
@@ -2246,12 +2248,35 @@ async function handleMessages(
   return json({ sent: messages.length, ...(answered ? { submission: answered } : {}) })
 }
 
+/** the evening cron (see wrangler.toml): the gatherings of tomorrow's services */
+const GATHERINGS_CRON = '0 15 * * *'
+
 export default {
   // the users and the settings: KV, or D1 once they moved there (see userStore.ts)
   fetch: async (request: Request, env: Env) =>
     handle(request, { ...env, USERS: await usersStore(env.USERS, env.DB) }),
   // once a day: the expired messages and the past events go
-  scheduled: async (_event: ScheduledController, env: Env) => {
+  scheduled: async (event: ScheduledController, env: Env) => {
+    // the evening: all who serve at the services of tomorrow are told when they gather
+    if (event.cron === GATHERINGS_CRON) {
+      const tomorrow = localDay(Date.now() + DAY)
+      const store = await usersStore(env.USERS, env.DB)
+      const roles = await getRoles(store)
+      const users = await listUsers(store, env.OWNERS, true)
+      const servants = users.filter((user) => serves(roles, user.role))
+      const told = await remindGatherings(
+        {
+          schedule: d1Schedule(env.DB),
+          messages: d1Store(env.DB),
+          bot: botFor({ ...env, USERS: store }, defaultDeps, users),
+          servants,
+          now: Date.now()
+        },
+        tomorrow
+      )
+      if (told) console.log(`gatherings: ${told} people told`)
+      return
+    }
     await d1Store(env.DB).deleteExpired(Date.now())
     // the published and returned posts and the done tasks: kept two months
     await d1Posts(env.DB).deleteOld(Date.now() - 60 * DAY)

@@ -54,8 +54,23 @@ const communion = {
   ]
 }
 
+/** a service at the center every day (the tests run on any day), late: the day keeps it */
+const sunday = {
+  id: 'sunday',
+  title: 'Недільне богослужіння',
+  location: 'Центр',
+  day: null,
+  weekdays: [0, 1, 2, 3, 4, 5, 6],
+  time: '23:59',
+  until: null,
+  pastorUid: 'e2e-uid',
+  pastorName: 'E2E',
+  gatherBefore: 60,
+  gatherNote: 'спільна молитва'
+}
+
 /** The worker (see playwright.config.ts): a minister of the prayer ministry, or a planner of the schedule */
-async function fakeWorker(page: Page, planner = false, pastor = false) {
+async function fakeWorker(page: Page, planner = false, pastor = false, withService = false) {
   const posted: { path: string; body: unknown }[] = []
   // the materials sent: the calendar has them (without their posts), the window of a kind with them
   const materials: Record<string, unknown>[] = []
@@ -137,6 +152,16 @@ async function fakeWorker(page: Page, planner = false, pastor = false) {
       return route.fulfill({
         json: {
           events: [
+            ...(withService
+              ? [
+                  event('order', {
+                    title: 'Порядок',
+                    location: 'Центр',
+                    serviceId: 'sunday',
+                    serviceOffset: 30
+                  })
+                ]
+              : []),
             event('morning', { title: 'Ранкова молитва' }),
             event('evening', { title: 'Вечірня молитва', time: '23:59', mode: 'open' }),
             event('communion', {
@@ -152,6 +177,7 @@ async function fakeWorker(page: Page, planner = false, pastor = false) {
             })
           ],
           days: [
+            ...(withService ? [{ eventId: 'order', day: TODAY }] : []),
             { eventId: 'morning', day: TODAY },
             { eventId: 'communion', day: TODAY },
             { eventId: 'evening', day: TODAY }
@@ -170,6 +196,24 @@ async function fakeWorker(page: Page, planner = false, pastor = false) {
             participant('communion', { uid: 'singer-uid', name: 'Співачка', status: 'applied' })
           ],
           materials: materials.map(({ post: _post, ...item }) => item),
+          // the Sunday service at the center: its plan, the gathering, and the team of order at it
+          ...(withService
+            ? {
+                services: [sunday],
+                serviceDays: [{ serviceId: 'sunday', day: TODAY }],
+                plans: [
+                  {
+                    serviceId: 'sunday',
+                    day: '',
+                    items: [
+                      { time: '23:59', what: 'Прославлення', who: 'Група прославлення' },
+                      { time: '', what: 'Проповідь', who: 'Пастор Іван' }
+                    ],
+                    updatedBy: 'Пастор Іван'
+                  }
+                ]
+              }
+            : {}),
           addresses: { Церква: { address: 'Харків, вул. Сумська, 1', lat: 49.99, lng: 36.23 } },
           types: [communion],
           materialKinds: [
@@ -204,6 +248,7 @@ async function fakeWorker(page: Page, planner = false, pastor = false) {
         json: { event: event('new', { day: TODAY, ministry: 'Пасторське', typeId: 'communion' }) }
       })
     }
+    if (path === '/schedule/services') return route.fulfill({ json: { service: sunday } })
     if (path === '/schedule/invitations') return route.fulfill({ json: { invited: 1 } })
     if (path === '/schedule/announce') return route.fulfill({ json: { announced: 1 } })
     return route.fulfill({ json: { ok: true } })
@@ -614,4 +659,87 @@ test('a pastor approves the materials of a service, or returns them; away, forwa
     .poll(() => posted.at(-1))
     .toEqual({ path: '/approval-forward', body: { toUids: ['pastor-uid'], until: null } })
   await expect(dialog(page)).toContainText('Матеріали на затвердження надходитимуть: Пастор Іван')
+})
+
+test('a service of the church: its plan, the gathering, the teams at it; the pastor plans it', async ({
+  page
+}) => {
+  const posted = await fakeWorker(page, true, true, true)
+  await signIn(page)
+  await openService(page, 'Календар служінь')
+
+  // the service: when all gather, the plan, and the team of order inside it
+  const service = page.locator('.service', { hasText: 'Недільне богослужіння' })
+  await expect(service).toContainText('Збір служителів о 22:59 — спільна молитва')
+  await expect(service.locator('.plan__line')).toHaveCount(2)
+  await expect(service.locator('.plan__line').first()).toContainText('Прославлення')
+  await expect(service.locator('.occurrence', { hasText: 'Порядок' })).toBeVisible()
+
+  // the pastor changes the plan of this day only (a feast)
+  await service.getByRole('button', { name: 'Змінити план' }).click()
+  const plan = dialog(page)
+  await plan.getByRole('button', { name: 'План на цю дату' }).click()
+  await plan.getByRole('button', { name: 'Додати пункт' }).click()
+  await plan.getByLabel('Що відбувається').last().fill('Причастя')
+  await plan.getByRole('button', { name: 'Зберегти' }).click()
+  await expect
+    .poll(() => posted.at(-1))
+    .toEqual({
+      path: '/schedule/plans',
+      body: {
+        serviceId: 'sunday',
+        day: TODAY,
+        items: [
+          { time: '23:59', what: 'Прославлення', who: 'Група прославлення' },
+          { time: '', what: 'Проповідь', who: 'Пастор Іван' },
+          { time: '', what: 'Причастя', who: '' }
+        ]
+      }
+    })
+
+  // a team of a ministry at it: no days and no place of its own, half an hour earlier
+  await service.getByRole('button', { name: 'Команда служіння' }).click()
+  const team = dialog(page)
+  await expect(team.locator('.v-select', { hasText: 'Недільне богослужіння' })).toBeVisible()
+  await expect(team.getByRole('button', { name: 'Повторюється' })).toHaveCount(0)
+  // the selects: the service, the type, the ministry
+  await team.locator('.v-select').nth(2).click()
+  await page.locator('.v-overlay--active .v-list-item', { hasText: 'Пасторське' }).click()
+  await team.locator('.v-select', { hasText: 'Початок команди' }).click()
+  await page.locator('.v-overlay--active .v-list-item', { hasText: '23:29' }).click()
+  await team.getByRole('button', { name: 'Зберегти' }).click()
+  await expect
+    .poll(() => posted.find((item) => item.path === '/schedule/events'))
+    .toMatchObject({
+      body: { serviceId: 'sunday', serviceOffset: 30, ministry: 'Пасторське', day: null, location: 'Центр' }
+    })
+})
+
+test('a pastor adds a service: its place, days, pastor and the gathering of all who serve', async ({
+  page
+}) => {
+  const posted = await fakeWorker(page, true, true)
+  await signIn(page)
+  await openService(page, 'Календар служінь')
+  await page.getByRole('button', { name: 'Додати богослужіння' }).click()
+  const window = dialog(page)
+  await window.getByLabel('Назва, напр. «Недільне богослужіння»').fill('Суботнє богослужіння')
+  await window.locator('.v-select', { hasText: 'Без спільного збору' }).click()
+  await page.locator('.v-overlay--active .v-list-item', { hasText: 'за 1 год до початку' }).click()
+  await window.getByLabel('Навіщо збір, напр. «спільна молитва й настанови»').fill('молитва')
+  await expect(window).toContainText('нагадування надійде напередодні ввечері')
+  await window.getByRole('button', { name: 'Зберегти' }).click()
+  await expect
+    .poll(() => posted.find((item) => item.path === '/schedule/services'))
+    .toMatchObject({
+      body: {
+        title: 'Суботнє богослужіння',
+        day: null,
+        weekdays: [new Date().getDay()],
+        time: '10:00',
+        pastorUid: 'e2e-uid',
+        gatherBefore: 60,
+        gatherNote: 'молитва'
+      }
+    })
 })

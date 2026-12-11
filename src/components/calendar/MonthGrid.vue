@@ -99,7 +99,10 @@ function shift(by: number) {
   month.value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
-const countOf = (day: string) => schedule.byDay.get(day)?.length ?? 0
+/** the events of the day, and its services without teams yet */
+const countOf = (day: string) =>
+  (schedule.byDay.get(day)?.length ?? 0) +
+  schedule.servicesOf(day).filter((item) => !item.teams.length).length
 
 const legend = computed(() => [
   { state: 'ready', title: text.value.legendReady },

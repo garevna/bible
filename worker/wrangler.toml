@@ -27,4 +27,4 @@ migrations_dir = "migrations"
 
 # once a day the expired messages are deleted
 [triggers]
-crons = ["0 3 * * *"]
+crons = ["0 3 * * *", "0 15 * * *"]

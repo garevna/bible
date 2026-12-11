@@ -1,12 +1,22 @@
 <template>
   <AppDialog
     v-model="open"
-    :title="event ? text.editEvent : text.addEvent"
+    :title="event ? text.editEvent : service ? text.addTeam : text.addEvent"
     icon="mdi-calendar-plus"
     max-width="680"
   >
     <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-4">{{ error }}</v-alert>
 
+    <!-- what: at a service of the church (a team of a ministry), or an event of its own -->
+    <p class="section">{{ text.sectionWhat }}</p>
+    <v-select
+      v-if="schedule.services.length || draft.serviceId"
+      v-model="draft.serviceId"
+      :items="serviceItems"
+      :label="text.serviceField"
+      density="compact"
+      class="mb-2"
+    />
     <!-- the type gives the ministry and the roles of the people -->
     <v-select
       v-model="draft.typeId"
@@ -31,117 +41,173 @@
       class="mb-2"
     />
 
-    <!-- once on a date, or on days of the week (e.g. the morning prayer: every day but Sunday) -->
-    <v-btn-toggle
-      v-model="kind"
-      mandatory
-      density="compact"
-      color="secondary"
-      variant="outlined"
-      divided
-      class="mb-4"
-    >
-      <v-btn value="single" class="text-none">{{ text.single }}</v-btn>
-      <v-btn value="repeated" class="text-none">{{ text.repeated }}</v-btn>
-    </v-btn-toggle>
-
-    <div class="d-flex flex-wrap ga-2">
-      <DateField
-        v-if="kind === 'single'"
-        :model-value="day"
-        :label="text.day"
+    <p class="section">{{ text.sectionWhen }}</p>
+    <!-- a team at a service: the days, the place and the time are the service's -->
+    <template v-if="service">
+      <p class="hint mb-2">{{ serviceLine }}</p>
+      <v-select
+        v-model="draft.serviceOffset"
+        :items="offsetItems"
+        :label="text.teamStart"
         density="compact"
-        class="field"
-        @update:model-value="(value: string | null) => (day = value ?? '')"
+        class="mb-2"
       />
-      <TimeField
-        v-model="draft.time"
-        :label="hourly ? text.hourlyFrom : text.time"
-        density="compact"
-        class="field"
-      />
-      <!-- a marathon: to this time -->
-      <TimeField v-if="hourly" v-model="hourlyTo" :label="text.hourlyTo" density="compact" class="field" />
-      <DateField
-        v-if="kind === 'repeated'"
-        v-model="until"
-        :label="text.until"
-        density="compact"
-        clearable
-        class="field"
-      />
-    </div>
-    <!-- a marathon (e.g. of prayer): every hour a role of its own, with its people -->
-    <template v-if="canHourly">
-      <v-switch
-        :model-value="hourly"
-        inset
-        :label="text.hourly"
-        color="secondary"
-        density="compact"
-        hide-details
-        @update:model-value="setHourly"
-      />
-      <div v-if="hourly" class="d-flex flex-wrap align-center ga-2 mb-2">
-        <v-text-field
-          v-model.number="perHour"
-          :label="text.perHour"
-          type="number"
-          min="1"
-          max="50"
+      <template v-if="service.weekdays">
+        <v-btn-toggle
+          v-model="teamDays"
+          mandatory
           density="compact"
-          hide-details
+          color="secondary"
+          variant="outlined"
+          divided
+          class="mb-2"
+        >
+          <v-btn value="all" class="text-none">{{ text.allDates }}</v-btn>
+          <v-btn value="one" class="text-none">{{ text.oneDate }}</v-btn>
+        </v-btn-toggle>
+        <DateField
+          v-if="teamDays === 'one'"
+          :model-value="day"
+          :label="text.day"
+          density="compact"
           class="field"
+          @update:model-value="(value: string | null) => (day = value ?? '')"
         />
-        <p class="hint flex-grow-1 mb-0">{{ text.hourlyHint }}</p>
-      </div>
+      </template>
     </template>
 
-    <div v-if="kind === 'repeated'" class="mb-4">
-      <p class="label">{{ text.weekdays }}</p>
-      <v-chip-group v-model="weekdays" multiple column selected-class="text-secondary">
-        <v-chip v-for="item of weekdayItems" :key="item.value" :value="item.value" filter variant="outlined">
-          {{ item.title }}
-        </v-chip>
-      </v-chip-group>
-      <!-- e.g. the morning prayer: 06:45 on weekdays, 08:00 on Saturday -->
-      <v-switch
-        v-if="!hourly"
-        v-model="perDay"
-        inset
-        :label="text.timePerDay"
-        color="secondary"
+    <!-- once on a date, or on days of the week (e.g. the morning prayer: every day but Sunday) -->
+    <template v-else>
+      <v-btn-toggle
+        v-model="kind"
+        mandatory
         density="compact"
-        hide-details
-        class="mt-1"
-      />
-      <div v-if="perDay && !hourly" class="d-flex flex-wrap ga-2 mt-1">
-        <TimeField
-          v-for="item of weekdayItems.filter((weekday) => weekdays.includes(weekday.value))"
-          :key="item.value"
-          v-model="times[item.value]"
-          :label="item.title"
-          :placeholder="draft.time"
+        color="secondary"
+        variant="outlined"
+        divided
+        class="mb-4"
+      >
+        <v-btn value="single" class="text-none">{{ text.single }}</v-btn>
+        <v-btn value="repeated" class="text-none">{{ text.repeated }}</v-btn>
+      </v-btn-toggle>
+
+      <div class="d-flex flex-wrap ga-2">
+        <DateField
+          v-if="kind === 'single'"
+          :model-value="day"
+          :label="text.day"
           density="compact"
-          hide-details
-          class="day-time"
+          class="field"
+          @update:model-value="(value: string | null) => (day = value ?? '')"
+        />
+        <TimeField
+          v-model="draft.time"
+          :label="hourly ? text.hourlyFrom : text.time"
+          density="compact"
+          class="field"
+        />
+        <!-- a marathon: to this time -->
+        <TimeField v-if="hourly" v-model="hourlyTo" :label="text.hourlyTo" density="compact" class="field" />
+        <DateField
+          v-if="kind === 'repeated'"
+          v-model="until"
+          :label="text.until"
+          density="compact"
+          clearable
+          class="field"
         />
       </div>
-    </div>
+      <!-- a marathon (e.g. of prayer): every hour a role of its own, with its people -->
+      <template v-if="canHourly">
+        <v-switch
+          :model-value="hourly"
+          inset
+          :label="text.hourly"
+          color="secondary"
+          density="compact"
+          hide-details
+          @update:model-value="setHourly"
+        />
+        <div v-if="hourly" class="d-flex flex-wrap align-center ga-2 mb-2">
+          <v-text-field
+            v-model.number="perHour"
+            :label="text.perHour"
+            type="number"
+            min="1"
+            max="50"
+            density="compact"
+            hide-details
+            class="field"
+          />
+          <p class="hint flex-grow-1 mb-0">{{ text.hourlyHint }}</p>
+        </div>
+      </template>
 
-    <v-combobox
-      v-model="draft.location"
-      :items="schedule.locations"
-      :label="text.location"
+      <div v-if="kind === 'repeated'" class="mb-4">
+        <p class="label">{{ text.weekdays }}</p>
+        <v-chip-group v-model="weekdays" multiple column selected-class="text-secondary">
+          <v-chip
+            v-for="item of weekdayItems"
+            :key="item.value"
+            :value="item.value"
+            filter
+            variant="outlined"
+          >
+            {{ item.title }}
+          </v-chip>
+        </v-chip-group>
+        <!-- e.g. the morning prayer: 06:45 on weekdays, 08:00 on Saturday -->
+        <v-switch
+          v-if="!hourly"
+          v-model="perDay"
+          inset
+          :label="text.timePerDay"
+          color="secondary"
+          density="compact"
+          hide-details
+          class="mt-1"
+        />
+        <div v-if="perDay && !hourly" class="d-flex flex-wrap ga-2 mt-1">
+          <TimeField
+            v-for="item of weekdayItems.filter((weekday) => weekdays.includes(weekday.value))"
+            :key="item.value"
+            v-model="times[item.value]"
+            :label="item.title"
+            :placeholder="draft.time"
+            density="compact"
+            hide-details
+            class="day-time"
+          />
+        </div>
+      </div>
+
+      <v-combobox
+        v-model="draft.location"
+        :items="schedule.locations"
+        :label="text.location"
+        density="compact"
+        class="mb-2"
+      />
+    </template>
+
+    <p class="section">{{ text.sectionWho }}</p>
+    <v-autocomplete
+      v-model="draft.responsibleUid"
+      :items="schedule.people"
+      item-title="name"
+      item-value="uid"
+      :label="text.responsible"
       density="compact"
       class="mb-2"
     />
-    <v-textarea
-      v-model="draft.description"
-      :label="text.description"
-      rows="2"
-      auto-grow
+    <v-autocomplete
+      v-model="draft.deputyUid"
+      :items="schedule.people.filter((person) => person.uid !== draft.responsibleUid)"
+      item-title="name"
+      item-value="uid"
+      :label="text.deputy"
       density="compact"
+      clearable
       class="mb-2"
     />
 
@@ -179,6 +245,7 @@
       class="field mb-2"
     />
 
+    <p class="section">{{ text.sectionPeople }}</p>
     <v-radio-group v-model="draft.mode" density="compact" hide-details class="mb-2">
       <v-radio value="invite" :label="text.modeInvite" color="secondary" />
       <v-radio value="open" :label="text.modeOpen" color="secondary" />
@@ -194,26 +261,8 @@
     />
     <div v-else class="mb-2" />
 
-    <v-autocomplete
-      v-model="draft.responsibleUid"
-      :items="schedule.people"
-      item-title="name"
-      item-value="uid"
-      :label="text.responsible"
-      density="compact"
-      class="mb-2"
-    />
-    <v-autocomplete
-      v-model="draft.deputyUid"
-      :items="schedule.people.filter((person) => person.uid !== draft.responsibleUid)"
-      item-title="name"
-      item-value="uid"
-      :label="text.deputy"
-      density="compact"
-      clearable
-    />
-
     <!-- the materials of the event approved by a pastor before they count -->
+    <p class="section">{{ text.sectionApproval }}</p>
     <v-switch
       :model-value="needsApproval"
       inset
@@ -236,6 +285,27 @@
       />
       <p v-else class="hint mt-1">{{ text.noPastors }}</p>
     </template>
+
+    <!-- a description: hidden until asked for -->
+    <v-textarea
+      v-if="describing"
+      v-model="draft.description"
+      :label="text.description"
+      rows="2"
+      auto-grow
+      density="compact"
+      class="mt-4"
+    />
+    <v-btn
+      v-else
+      variant="text"
+      color="secondary"
+      prepend-icon="mdi-plus"
+      class="text-none mt-2"
+      @click="describing = true"
+    >
+      {{ text.addDescription }}
+    </v-btn>
 
     <template #actions>
       <ConfirmButton v-if="event" icon="$delete" :text="text.removeEvent" class="mr-auto" @confirm="remove" />
@@ -260,7 +330,13 @@ import ConfirmButton from '@/components/ConfirmButton.vue'
 import DialogButtons from '@/components/DialogButtons.vue'
 import SlotsEditor from '@/components/calendar/SlotsEditor.vue'
 import { useLanguageStore } from '@/stores/language'
-import { useScheduleStore, type EventDraft, type ScheduleEvent } from '@/stores/schedule'
+import {
+  earlier,
+  useScheduleStore,
+  type EventDraft,
+  type ScheduleEvent,
+  type Service
+} from '@/stores/schedule'
 import { useUserStore } from '@/stores/user'
 import { WorkerError } from '@/stores/worker'
 import { format } from '@/utils/format'
@@ -269,7 +345,12 @@ import { hourlyOf, hourlySlots } from '@/utils/hourly'
 /** A new event, or a change of one (event); a new one is passed on for its invitations */
 const open = defineModel<boolean>({ default: false })
 /** ministry: the ministry of a new event, when it is chosen already (the directory of the ministries) */
-const props = defineProps<{ event?: ScheduleEvent | null; ministry?: string | null }>()
+/** forService: the service of a new team (its button in the calendar) */
+const props = defineProps<{
+  event?: ScheduleEvent | null
+  ministry?: string | null
+  forService?: Service | null
+}>()
 const emit = defineEmits<{ created: [event: ScheduleEvent] }>()
 
 const schedule = useScheduleStore()
@@ -293,7 +374,9 @@ const empty = (): EventDraft => ({
   applicants: 'ministry',
   responsibleUid: user.uid ?? '',
   deputyUid: null,
-  approverUid: null
+  approverUid: null,
+  serviceId: props.forService?.id ?? null,
+  serviceOffset: 0
 })
 
 const draft = ref<EventDraft>(empty())
@@ -303,6 +386,50 @@ const until = ref<string | null>(null)
 const weekdays = ref<number[]>([])
 const busy = ref(false)
 const error = ref('')
+/** the description is shown: asked for, or there is one */
+const describing = ref(false)
+
+/** the service of the team, when it is one */
+const service = computed(() => schedule.services.find((item) => item.id === draft.value.serviceId) ?? null)
+/** a team of a repeated service: all its days, or one */
+const teamDays = ref<'all' | 'one'>('all')
+const serviceItems = computed(() => [
+  { title: text.value.ownEvent, value: null },
+  ...schedule.services.map((item) => ({
+    title: `${item.title} — ${item.time}${item.location ? `, ${item.location}` : ''}`,
+    value: item.id
+  }))
+])
+/** "Неділя, 10:00 · Центр": when and where the service is */
+const serviceLine = computed(() => {
+  const chosen = service.value
+  if (!chosen) return ''
+  const when =
+    chosen.day ??
+    weekdayItems.value
+      .filter((item) => chosen.weekdays?.includes(item.value))
+      .map((item) => item.title)
+      .join(', ')
+  return [when, chosen.time, chosen.location].filter(Boolean).join(' · ')
+})
+/** with the service, or so much earlier: "09:30 (за 30 хв)" */
+const offsetItems = computed(() => {
+  const time = service.value?.time ?? '10:00'
+  const duration = (minutes: number) =>
+    [
+      Math.floor(minutes / 60) && `${Math.floor(minutes / 60)} ${text.value.hoursShort}`,
+      minutes % 60 && `${minutes % 60} ${text.value.minutesShort}`
+    ]
+      .filter(Boolean)
+      .join(' ')
+  return [
+    { value: 0, title: `${time} — ${text.value.withStart}` },
+    ...[15, 30, 45, 60, 90, 120, 180, 240].map((value) => ({
+      value,
+      title: `${earlier(time, value)} — ${format(text.value.before, { time: duration(value) })}`
+    }))
+  ]
+})
 
 /** a different time on some weekdays, and those times by the weekday */
 const perDay = ref(false)
@@ -382,6 +509,8 @@ watch(open, (value) => {
   error.value = ''
   const event = props.event
   draft.value = event ? { ...event, slots: event.slots.map((slot) => ({ ...slot })) } : empty()
+  describing.value = Boolean(event?.description)
+  teamDays.value = event?.serviceId && event.day ? 'one' : 'all'
   kind.value = event?.weekdays ? 'repeated' : 'single'
   day.value = event?.day ?? (event ? '' : (startDay.value ?? schedule.today))
   until.value = event?.until ?? null
@@ -398,8 +527,11 @@ watch(open, (value) => {
 
 const ready = computed(
   () =>
-    Boolean(draft.value.ministry && draft.value.time && draft.value.responsibleUid) &&
-    (kind.value === 'single' ? Boolean(day.value) : weekdays.value.length > 0) &&
+    Boolean(draft.value.ministry && draft.value.responsibleUid) &&
+    (service.value
+      ? teamDays.value === 'all' || !service.value.weekdays || Boolean(day.value)
+      : Boolean(draft.value.time) &&
+        (kind.value === 'single' ? Boolean(day.value) : weekdays.value.length > 0)) &&
     (!hourly.value || draft.value.slots.length > 0) &&
     (!needsApproval.value || Boolean(draft.value.approverUid)) &&
     draft.value.slots.every((slot) => slot.name.trim() && Number(slot.count) >= 1)
@@ -424,6 +556,17 @@ async function run(action: () => Promise<void>) {
 
 const save = () =>
   run(async () => {
+    // a team at a service: the worker gives it the days, the place and the time of the service
+    const team = service.value
+      ? {
+          day: service.value.weekdays && teamDays.value === 'one' ? day.value : null,
+          weekdays: null,
+          time: service.value.time,
+          times: null,
+          until: null,
+          location: service.value.location
+        }
+      : { serviceOffset: 0 }
     const saved = await schedule.saveEvent(
       {
         ...draft.value,
@@ -443,7 +586,8 @@ const save = () =>
           count: Math.min(50, Math.max(1, Number(slot.count) || 1)),
           // the kinds say what it prepares; the words of before are not kept
           hint: ''
-        }))
+        })),
+        ...team
       },
       props.event?.id
     )
@@ -472,5 +616,15 @@ const remove = () => run(() => schedule.deleteEvent(props.event!.id))
   color: var(--app-text-muted);
   font-size: 14px;
   margin: 0;
+}
+
+.section {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 16px 0 8px;
+}
+
+.section:first-of-type {
+  margin-top: 0;
 }
 </style>

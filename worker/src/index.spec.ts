@@ -11,6 +11,8 @@ import { handle, type Env } from './index'
 import { memoryStore as memoryMessages } from './messages'
 import { memoryNews } from './news'
 import { memorySchedule } from './schedule'
+import { remindGatherings } from './scheduleRoutes'
+import type { ServiceBot } from './serviceBot'
 import { sqliteD1 } from './sqliteD1'
 import { webhookSecret } from './serviceBot'
 import type { UserView, UsersStore } from './users'
@@ -2437,6 +2439,124 @@ describe('the schedule of ministries', () => {
     expect(
       (await call('POST', '/schedule/guest', 'musician', { eventId: ministry, day, name: 'Хтось' })).status
     ).toBe(403)
+  })
+
+  it('a service at a place: its pastor makes the plan; the teams of the ministries take its days and place', async () => {
+    const { call, schedule, messages } = await church()
+    // the pastors: a status that approves the materials of the services
+    const roles = (await call('GET', '/admin/settings', 'owner')).body.roles as { id: string }[]
+    const pastorStatus = {
+      id: 'status-pastor',
+      name: 'Пастор',
+      publish: false,
+      send: false,
+      sendToRoles: [],
+      sendToPeople: false,
+      messageDays: 1,
+      manage: [],
+      approveMaterials: true
+    }
+    await call('PUT', '/admin/roles', 'owner', { roles: [...roles, pastorStatus] })
+    await call('PUT', '/admin/users/pastor-uid', 'owner', { role: 'status-pastor' })
+    const sunday = {
+      title: 'Недільне богослужіння',
+      location: 'Центр',
+      weekdays: [0],
+      time: '10:00',
+      pastorUid: 'pastor-uid',
+      gatherBefore: 60,
+      gatherNote: 'спільна молитва й настанови'
+    }
+    // a minister does not plan the services; the pastor of a service is one of the pastors
+    expect((await call('POST', '/schedule/services', 'musician', sunday)).status).toBe(403)
+    expect(
+      (await call('POST', '/schedule/services', 'owner', { ...sunday, pastorUid: 'musician-uid' })).status
+    ).toBe(400)
+    const service = (await call('POST', '/schedule/services', 'owner', sunday)).body.service as { id: string }
+
+    // the team of a ministry: the days and the place of the service, half an hour earlier
+    const team = (
+      await call('POST', '/schedule/events', 'owner', {
+        ...prayer,
+        title: 'Порядок',
+        location: '',
+        serviceId: service.id,
+        serviceOffset: 30
+      })
+    ).body.event as { id: string }
+    expect(team).toMatchObject({ weekdays: [0], day: null, time: '09:30', location: 'Центр' })
+    // the decoration of a feast: one day of the service only
+    const feast = (
+      await call('POST', '/schedule/events', 'owner', {
+        ...prayer,
+        title: 'Прикраса залу',
+        day: '2026-10-18',
+        serviceId: service.id,
+        serviceOffset: 120
+      })
+    ).body.event
+    expect(feast).toMatchObject({ day: '2026-10-18', weekdays: null, time: '08:00' })
+
+    // the plan: the pastor of the service makes it, the usual one and the one of a day
+    const items = [
+      { time: '10:00', what: 'Прославлення', who: 'Група прославлення' },
+      { time: '10:40', what: 'Проповідь', who: 'Пастор' }
+    ]
+    const plan = (day: string, list: unknown[]) => ({ serviceId: service.id, day, items: list })
+    expect((await call('PUT', '/schedule/plans', 'musician', plan('', items))).status).toBe(403)
+    expect((await call('PUT', '/schedule/plans', 'pastor', plan('', items))).body.plan).toMatchObject({
+      items
+    })
+    expect((await call('PUT', '/schedule/plans', 'pastor', plan('2026-10-17', items))).status).toBe(400)
+    await call('PUT', '/schedule/plans', 'pastor', plan('2026-10-18', items.slice(1)))
+
+    // all who serve see the service and its plans
+    const { body } = await call('GET', '/schedule?from=2026-10-12&to=2026-10-19', 'musician')
+    expect(body.services).toMatchObject([{ title: 'Недільне богослужіння', gatherBefore: 60 }])
+    expect(body.serviceDays).toEqual([{ serviceId: service.id, day: '2026-10-18' }])
+    expect(body.plans).toHaveLength(2)
+    expect((await call('GET', '/schedule', 'reader')).body.services).toEqual([])
+
+    // the service moves: its teams keep up
+    await call('PUT', `/schedule/services/${service.id}`, 'pastor', {
+      ...sunday,
+      time: '11:00',
+      location: 'Лівий берег'
+    })
+    expect(await schedule.event(team.id)).toMatchObject({ time: '10:30', location: 'Лівий берег' })
+
+    // an invitation tells when all who serve gather
+    await call('POST', '/schedule/team', 'owner', {
+      eventId: team.id,
+      day: '2026-10-18',
+      uid: 'musician-uid'
+    })
+    const texts = ((await call('GET', '/messages', 'musician')).body.messages as { text: string }[]).map(
+      (m) => m.text
+    )
+    expect(texts).toContainEqual(expect.stringContaining('Збір усіх служителів о 10:00 — спільна молитва'))
+
+    // the evening before: everyone of the teams of the day is told, from the pastor
+    const told = await remindGatherings(
+      {
+        schedule,
+        messages,
+        bot: { send: vi.fn(), broadcast: vi.fn() } as unknown as ServiceBot,
+        servants: [],
+        now: Date.parse('2026-10-17T15:00:00Z')
+      },
+      '2026-10-18'
+    )
+    expect(told).toBe(1)
+    const reminder = (
+      (await call('GET', '/messages', 'musician')).body.messages as { text: string; fromUid: string }[]
+    ).find((m) => m.text.startsWith('🙏 Недільне богослужіння'))
+    expect(reminder).toMatchObject({ fromUid: 'pastor-uid' })
+    expect(reminder?.text).toContain('Збір усіх служителів о 10:00')
+
+    // the service goes: its teams stay, events of their own
+    await call('DELETE', `/schedule/services/${service.id}`, 'pastor')
+    expect(await schedule.event(team.id)).toMatchObject({ serviceId: null, time: '10:30' })
   })
 
   it('administrators keep the types of events and the settings of the calendar', async () => {

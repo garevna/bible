@@ -6,6 +6,16 @@
       <div class="d-flex align-center justify-end flex-wrap ga-2 mb-2">
         <p class="hint flex-grow-1 mb-0">{{ text.hint }}</p>
         <v-btn
+          v-if="schedule.canCreateService"
+          variant="tonal"
+          color="buttons"
+          class="text-none"
+          prepend-icon="mdi-church"
+          @click="editService(null)"
+        >
+          {{ text.addService }}
+        </v-btn>
+        <v-btn
           v-if="schedule.canCreate"
           variant="tonal"
           color="buttons"
@@ -40,7 +50,28 @@
       <!-- the events of the chosen day -->
       <section v-if="selected" class="day">
         <h3 class="day-title">{{ dayTitle(selected) }}</h3>
-        <p v-if="!busy && !dayItems.length" class="text-medium-emphasis">{{ text.dayEmpty }}</p>
+        <p v-if="!busy && !dayItems.length && !dayServices.length" class="text-medium-emphasis">
+          {{ text.dayEmpty }}
+        </p>
+        <!-- the services of the day: the plan, and the teams of the ministries at them -->
+        <ServiceCard
+          v-for="item of dayServices"
+          :key="item.service.id + item.day"
+          :service-day="item"
+          @edit="editService"
+          @plan="(serviceDay) => ((planning = serviceDay), (planDialog = true))"
+          @team="addTeam"
+        >
+          <OccurrenceCard
+            v-for="team of item.teams"
+            :key="team.event.id + team.day"
+            :occurrence="team"
+            @decline="decline"
+            @edit="edit"
+            @invite="(occurrence) => openInvitations(occurrence.event, occurrence.day)"
+            @day="(occurrence) => ((changing = occurrence), (dayDialog = true))"
+          />
+        </ServiceCard>
         <OccurrenceCard
           v-for="item of dayItems"
           :key="item.event.id + item.day"
@@ -57,8 +88,11 @@
       v-model="eventDialog"
       v-model:day="selected"
       :event="editing"
+      :for-service="teamOf"
       @created="(event) => openInvitations(event)"
     />
+    <ServiceDialog v-model="serviceDialog" :service="editingService" :start-day="selected" />
+    <PlanDialog v-model="planDialog" :service-day="planning" />
     <DayDialog v-model="dayDialog" :occurrence="changing" />
     <InvitationsDialog v-model="invitationsDialog" :event="inviting" :day="invitingDay" @sent="showSent" />
 
@@ -91,9 +125,19 @@ import EventDialog from '@/components/calendar/EventDialog.vue'
 import InvitationsDialog from '@/components/calendar/InvitationsDialog.vue'
 import MonthGrid from '@/components/calendar/MonthGrid.vue'
 import PendingApprovals from '@/components/calendar/PendingApprovals.vue'
+import PlanDialog from '@/components/calendar/PlanDialog.vue'
+import ServiceCard from '@/components/calendar/ServiceCard.vue'
+import ServiceDialog from '@/components/calendar/ServiceDialog.vue'
 import OccurrenceCard from '@/components/calendar/OccurrenceCard.vue'
 import { useLanguageStore } from '@/stores/language'
-import { useScheduleStore, type Occurrence, type Participant, type ScheduleEvent } from '@/stores/schedule'
+import {
+  useScheduleStore,
+  type Occurrence,
+  type Participant,
+  type ScheduleEvent,
+  type Service,
+  type ServiceDay
+} from '@/stores/schedule'
 import { useUserStore } from '@/stores/user'
 import { useWorkerStore, WorkerError } from '@/stores/worker'
 import { format } from '@/utils/format'
@@ -113,7 +157,20 @@ const busy = ref(false)
 const error = ref('')
 const selected = ref<string | null>(null)
 
-const dayItems = computed(() => (selected.value ? (schedule.byDay.get(selected.value) ?? []) : []))
+/** the services of the chosen day; with a filter on, the ones with teams it lets through */
+const dayServices = computed(() => {
+  if (!selected.value) return []
+  const filtered = Object.values(schedule.filters).some(Boolean)
+  return schedule.servicesOf(selected.value).filter((item) => !filtered || item.teams.length)
+})
+/** the events of the chosen day that are not teams of its services */
+const dayItems = computed(() => {
+  if (!selected.value) return []
+  const shown = new Set(dayServices.value.map((item) => item.service.id))
+  return (schedule.byDay.get(selected.value) ?? []).filter(
+    (item) => !item.event.serviceId || !shown.has(item.event.serviceId)
+  )
+})
 
 /** "Сьогодні, вівторок, 13 жовтня" or "Середа, 14 жовтня" */
 function dayTitle(day: string) {
@@ -184,10 +241,33 @@ const dayDialog = ref(false)
 const changing = shallowRef<Occurrence | null>(null)
 const editing = shallowRef<ScheduleEvent | null>(null)
 
+/** the service of a new team */
+const teamOf = shallowRef<Service | null>(null)
+
 function edit(event: ScheduleEvent | null) {
   editing.value = event
+  teamOf.value = null
   eventDialog.value = true
 }
+
+/** a new team of a ministry at a service */
+function addTeam(service: Service) {
+  editing.value = null
+  teamOf.value = service
+  eventDialog.value = true
+}
+
+/* ---------- the services ---------- */
+
+const serviceDialog = ref(false)
+const editingService = shallowRef<Service | null>(null)
+function editService(service: Service | null) {
+  editingService.value = service
+  serviceDialog.value = true
+}
+
+const planDialog = ref(false)
+const planning = shallowRef<ServiceDay | null>(null)
 
 /** the invitations: by the button of an event, and by themselves after a new event is created */
 const invitationsDialog = ref(false)

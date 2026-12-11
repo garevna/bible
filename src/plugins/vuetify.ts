@@ -106,6 +106,7 @@ export const createAppVuetify = (colors: Record<string, string>) =>
       VTextarea: { variant: 'outlined', color: 'secondary' },
       VAutocomplete: { variant: 'outlined', color: 'secondary' },
       VFileInput: { variant: 'outlined', color: 'secondary' },
-      VSelect: { variant: 'outlined', color: 'secondary' }
+      VSelect: { variant: 'outlined', color: 'secondary' },
+      VCombobox: { variant: 'outlined', color: 'secondary' }
     }
   })

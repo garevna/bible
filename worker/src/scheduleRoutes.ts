@@ -9,6 +9,10 @@ import type { Ask, ServiceBot } from './serviceBot'
 import {
   atLocal,
   daysOf,
+  earlier,
+  fitToService,
+  parsePlan,
+  parseService,
   isOver,
   localDay,
   parseChange,
@@ -19,7 +23,8 @@ import {
   type Material,
   type Participant,
   type ScheduleEvent,
-  type ScheduleStore
+  type ScheduleStore,
+  type Service
 } from './schedule'
 import type { Addresses, UserRecord, UserView } from './users'
 
@@ -49,6 +54,13 @@ import type { Addresses, UserRecord, UserView } from './users'
  *   PUT    /schedule/days             { eventId, day, time?, location?, needed?, cancelled?, note? }: one day changed
  *                                     (all left empty: as the event)                the managers of the event
  *   POST   /schedule/guest            { eventId, day, name }: somebody without the app (a guest) serves   the approvers
+ *   POST   /schedule/services         a new service of the church (a time, a place, its pastor)   schedule, the pastors
+ *   PUT    /schedule/services/:id     changes it; its teams keep up                 schedule, its pastor
+ *   DELETE /schedule/services/:id     removes it; its teams stay, as events of their own   schedule, its pastor
+ *   PUT    /schedule/plans            { serviceId, day, items }: the plan of a service (day '': the usual one;
+ *                                     no items: a day takes the usual one again)   schedule, its pastor
+ * The team of a ministry at a service is an event with serviceId: its days, place and time are the
+ * service's (serviceOffset minutes earlier), or one day of it.
  * The managers of an event: the roles with the schedule function, the leaders of its ministry,
  * its responsible person and the deputy.
  * The approvers: the managers and the roles with the right to approve.
@@ -130,6 +142,12 @@ export function eventCard(
   ].join('\n')
 }
 
+/** "Збір усіх служителів о 09:00 — спільна молитва" of a service with a gathering, else '' */
+export const gatheringText = (service: Pick<Service, 'time' | 'gatherBefore' | 'gatherNote'> | null) =>
+  service?.gatherBefore
+    ? `Збір усіх служителів о ${earlier(service.time, service.gatherBefore)}${service.gatherNote ? ` — ${service.gatherNote}` : ''}.`
+    : ''
+
 const INVITATION = '🙏🏻 Запрошення взяти участь у служінні'
 const CONFIRM = 'Підтвердіть, будь ласка, кнопками нижче або в календарі служінь.'
 
@@ -188,6 +206,13 @@ export async function handleSchedule(
     manages(event) || rights.invite.includes(ANY_MINISTRY) || rights.invite.includes(event.ministry)
   const servant = (uid: unknown) =>
     typeof uid === 'string' ? servants.find((user) => user.uid === uid) : undefined
+  /** a service the user plans: the planners, its pastor */
+  const leadsService = (service: Service) => plans || me.uid === service.pastorUid
+  /** what an invitation ends with: the gathering of all who serve at the service, then what to do */
+  const confirmText = async (event: ScheduleEvent) => {
+    const gathering = gatheringText(event.serviceId ? await schedule.service(event.serviceId) : null)
+    return gathering ? `${gathering}\n${CONFIRM}` : CONFIRM
+  }
 
   /** a material for the pastors of the event to approve (new, or changed) */
   const notifyMaterial = (event: ScheduleEvent, material: Material, what: 'новий' | 'змінено') =>
@@ -328,7 +353,19 @@ export async function handleSchedule(
       )
       .sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time))
       .map(({ eventId, day }) => ({ eventId, day }))
+    // the services of the church and their plans: for all who serve (not the readers)
+    const services = context.reader ? [] : await schedule.services(from, to)
+    const serviceIds = new Set(services.map((service) => service.id))
     return json({
+      services,
+      serviceDays: services.flatMap((service) =>
+        daysOf(service, from < today ? today : from, to)
+          .filter((day) => day !== today || !isOver(day, service.time, now))
+          .map((day) => ({ serviceId: service.id, day }))
+      ),
+      plans: context.reader
+        ? []
+        : (await schedule.plans(from, to)).filter((plan) => serviceIds.has(plan.serviceId)),
       // who approves the materials of each event now (its pastor, or the ones standing in)
       events: events.map((event) => ({ ...event, approvers: reviewersOf(event.approverUid, forwards) })),
       days,
@@ -424,13 +461,65 @@ export async function handleSchedule(
     return json({ removed: material.id })
   }
 
+  const serviceId = url.pathname.match(/^\/schedule\/services\/([^/]+)$/)?.[1]
+  if (route === 'POST /schedule/services' || (serviceId && request.method === 'PUT')) {
+    const old = serviceId ? await schedule.service(decodeURIComponent(serviceId)) : null
+    if (serviceId && !old) return json({ error: 'not-found' }, 404)
+    if (old ? !leadsService(old) : !plans && !pastors.includes(me.uid))
+      return json({ error: 'forbidden' }, 403)
+    const draft = parseService(body)
+    if (!draft) return json({ error: 'bad-request' }, 400)
+    const pastor = servant(draft.pastorUid) ?? (draft.pastorUid === me.uid ? me : undefined)
+    if (!pastor || !pastors.includes(pastor.uid)) return json({ error: 'unknown-person' }, 400)
+    const service: Service = {
+      ...draft,
+      id: old?.id ?? crypto.randomUUID(),
+      pastorName: nameOf(pastor),
+      createdBy: old?.createdBy ?? me.uid,
+      createdAt: old?.createdAt ?? now
+    }
+    await schedule.putService(service)
+    // the teams keep up: the days, the place, the time
+    if (old)
+      for (const team of await schedule.teamsOf(service.id))
+        await schedule.putEvent(fitToService(team, service))
+    return json({ service })
+  }
+  if (serviceId && request.method === 'DELETE') {
+    const service = await schedule.service(decodeURIComponent(serviceId))
+    if (!service) return json({ error: 'not-found' }, 404)
+    if (!leadsService(service)) return json({ error: 'forbidden' }, 403)
+    await schedule.deleteService(service.id)
+    return json({ removed: service.id })
+  }
+  if (route === 'PUT /schedule/plans') {
+    const service = typeof body.serviceId === 'string' ? await schedule.service(body.serviceId) : null
+    if (!service) return json({ error: 'not-found' }, 404)
+    if (!leadsService(service)) return json({ error: 'forbidden' }, 403)
+    const day = typeof body.day === 'string' ? body.day : null
+    const items = parsePlan(body.items)
+    if (day === null || !items || (day && (day < today || !daysOf(service, day, day).length)))
+      return json({ error: 'bad-request' }, 400)
+    if (!items.length) {
+      await schedule.deletePlan(service.id, day)
+      return json({ plan: null })
+    }
+    const plan = { serviceId: service.id, day, items, updatedBy: nameOf(me), updatedAt: now }
+    await schedule.putPlan(plan)
+    return json({ plan })
+  }
+
   const eventId = url.pathname.match(/^\/schedule\/events\/([^/]+)$/)?.[1]
 
   if (route === 'POST /schedule/events' || (eventId && request.method === 'PUT')) {
     const old = eventId ? await schedule.event(decodeURIComponent(eventId)) : null
     if (eventId && !old) return json({ error: 'not-found' }, 404)
     if (old && !manages(old)) return json({ error: 'forbidden' }, 403)
-    const draft = parseEvent(body)
+    // the team of a ministry at a service: the days, the place and the time are the service's
+    const service =
+      typeof body.serviceId === 'string' && body.serviceId ? await schedule.service(body.serviceId) : null
+    if (body.serviceId && !service) return json({ error: 'not-found' }, 404)
+    const draft = parseEvent(service ? fitToService(body, service) : body)
     if (!draft) return json({ error: 'bad-request' }, 400)
     // a new event, or one moved to another ministry: the planners, or the leaders of that ministry
     if ((!old || old.ministry !== draft.ministry) && !plans && !leads(draft.ministry))
@@ -531,14 +620,14 @@ export async function handleSchedule(
         !self &&
         (await notify(
           [person.uid],
-          `Запрошення на служіння: ${eventLabel(event, free.sort().join(', '))}. ${CONFIRM}`,
+          `Запрошення на служіння: ${eventLabel(event, free.sort().join(', '))}. ${(await confirmText(event)).replace('\n', ' ')}`,
           free.map((day) => ({ eventId: event.id, day, uid: person.uid, as: 'main' as const })),
           eventCard(
             INVITATION,
             event,
             free,
             free.length === 1 ? await schedule.change(event.id, free[0]!) : null,
-            CONFIRM
+            await confirmText(event)
           )
         ))
     }
@@ -645,9 +734,9 @@ export async function handleSchedule(
     self ||
       (await notify(
         [person.uid],
-        `Запрошення на служіння: ${label}${role ? ` (${role})` : ''}. ${CONFIRM}`,
+        `Запрошення на служіння: ${label}${role ? ` (${role})` : ''}. ${(await confirmText(event)).replace('\n', ' ')}`,
         [{ eventId: event.id, day, uid: person.uid, as: 'main' }],
-        eventCard(INVITATION, event, [day], change, CONFIRM, role)
+        eventCard(INVITATION, event, [day], change, await confirmText(event), role)
       ))
     backup &&
       (await notify(
@@ -906,4 +995,65 @@ export async function handleSchedule(
   }
 
   return json({ error: 'not-found' }, 404)
+}
+
+/**
+ * The evening before: all who serve at a service with a gathering (the teams of the day, their
+ * responsible people, the pastor) are told when it is, from the pastor of the service
+ */
+export async function remindGatherings(
+  context: Pick<ScheduleContext, 'schedule' | 'messages' | 'bot' | 'servants' | 'now'>,
+  day: string
+) {
+  const { schedule, messages, bot, servants, now } = context
+  const services = (await schedule.services(day, day)).filter(
+    (service) => service.gatherBefore > 0 && daysOf(service, day, day).length
+  )
+  if (!services.length) return 0
+  const team = await schedule.participants(day, day)
+  const changes = await schedule.changes(day, day)
+  let told = 0
+  for (const service of services) {
+    const teams = (await schedule.teamsOf(service.id)).filter(
+      (event) =>
+        daysOf(event, day, day).length &&
+        !changes.some((change) => change.eventId === event.id && change.cancelled)
+    )
+    const uids = new Set<string>([service.pastorUid])
+    for (const event of teams) {
+      uids.add(event.responsibleUid)
+      if (event.deputyUid) uids.add(event.deputyUid)
+      for (const item of team.filter((one) => one.eventId === event.id)) {
+        if (item.status === 'invited' || item.status === 'confirmed') uids.add(item.uid)
+        if (item.backupUid && item.backupStatus === 'confirmed') uids.add(item.backupUid)
+      }
+    }
+    const to = [...uids].filter((uid) => uid !== service.pastorUid && !uid.startsWith('guest:'))
+    if (!to.length) continue
+    const text = `🙏 ${service.title} — ${dateInWords(day)}, ${service.time}${service.location ? `, ${service.location}` : ''}. ${gatheringText(service)}`
+    const nameOfUid = (uid: string) => {
+      const user = servants.find((one) => one.uid === uid)
+      return user ? nameOf(user) : uid
+    }
+    await messages.insert(
+      to.map((uid) => ({
+        id: crypto.randomUUID(),
+        fromUid: service.pastorUid,
+        fromName: service.pastorName,
+        toUid: uid,
+        toName: nameOfUid(uid),
+        text,
+        attachment: null,
+        replyTo: null,
+        asks: null,
+        createdAt: now,
+        // gone once the service begins
+        expiresAt: Math.max(atLocal(day, service.time), now + 60 * 60 * 1000),
+        readAt: null
+      }))
+    )
+    await Promise.all(to.map((uid) => bot.send(uid, escape(text))))
+    told += to.length
+  }
+  return told
 }

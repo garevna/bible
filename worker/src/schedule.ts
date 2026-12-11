@@ -36,8 +36,50 @@ export interface ScheduleEvent {
   /** the pastor who approves its materials; null: they need no approval */
   approverUid: string | null
   approverName: string | null
+  /** the team of a ministry at a service: its days and place are the service's (null: an event of its own) */
+  serviceId: string | null
+  /** the team begins so many minutes before the service (0: with it) */
+  serviceOffset: number
   createdBy: string
   createdAt: number
+}
+
+/**
+ * A service of the church at a place (the Sunday service at the center): when it begins, the pastor
+ * of the place who makes its plan; the ministries serve at it with their teams (events of the service)
+ */
+export interface Service {
+  id: string
+  title: string
+  location: string
+  day: string | null
+  weekdays: number[] | null
+  time: string
+  until: string | null
+  pastorUid: string
+  pastorName: string
+  /** all who serve at it gather so many minutes before, to pray together and hear the word (0: no gathering) */
+  gatherBefore: number
+  /** a word about the gathering */
+  gatherNote: string
+  createdBy: string
+  createdAt: number
+}
+
+/** A line of the plan of a service: "10:30 Оголошення — ведучий" */
+export interface PlanItem {
+  time: string
+  what: string
+  who: string
+}
+
+/** The plan of a service: the usual one (day ''), or the one of a day */
+export interface ServicePlan {
+  serviceId: string
+  day: string
+  items: PlanItem[]
+  updatedBy: string
+  updatedAt: number
 }
 
 export const APPLICANTS = ['ministry', 'servants', 'everyone'] as const
@@ -211,6 +253,8 @@ export interface EventDraft {
   deputyUid: string | null
   /** the materials need the approval of this pastor */
   approverUid: string | null
+  serviceId: string | null
+  serviceOffset: number
 }
 
 export function parseEvent(body: unknown): EventDraft | null {
@@ -255,6 +299,9 @@ export function parseEvent(body: unknown): EventDraft | null {
   const applicants = APPLICANTS.includes(draft.applicants as Applicants)
     ? (draft.applicants as Applicants)
     : 'ministry'
+  const serviceId = typeof draft.serviceId === 'string' && draft.serviceId ? draft.serviceId : null
+  const serviceOffset = Number(draft.serviceOffset ?? 0)
+  if (!Number.isInteger(serviceOffset) || serviceOffset < 0 || serviceOffset > 720) return null
 
   return {
     typeId,
@@ -273,8 +320,88 @@ export function parseEvent(body: unknown): EventDraft | null {
     applicants,
     responsibleUid,
     deputyUid,
-    approverUid
+    approverUid,
+    serviceId: serviceId,
+    serviceOffset: serviceId ? serviceOffset : 0
   }
+}
+
+/** "10:00" so many minutes earlier ("08:00" for 120); not before midnight */
+export const earlier = (time: string, minutes: number) => {
+  const [hours, mins] = time.split(':').map(Number) as [number, number]
+  const total = Math.max(0, hours * 60 + mins - minutes)
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+/**
+ * The team of a ministry at a service: the days, the place and the time are the service's
+ * (so many minutes earlier); a team of one day of a repeated service keeps its day
+ */
+export function fitToService<T extends object>(
+  team: T,
+  service: Service
+): T & Pick<ScheduleEvent, 'day' | 'weekdays' | 'until' | 'time' | 'times' | 'location'> {
+  const { serviceOffset, day } = team as { serviceOffset?: unknown; day?: unknown }
+  const offset = Number(serviceOffset ?? 0) || 0
+  const ownDay = service.weekdays && typeof day === 'string' && daysOf(service, day, day).length ? day : null
+  return {
+    ...team,
+    day: ownDay ?? service.day,
+    weekdays: ownDay ? null : service.weekdays,
+    until: ownDay ? null : service.until,
+    time: earlier(service.time, offset),
+    times: null,
+    location: service.location
+  }
+}
+
+/** The body of a new or changed service; null when it is not one */
+export function parseService(body: unknown) {
+  const draft = (body ?? {}) as Record<string, unknown>
+  const title = text(draft.title, 120)
+  const location = text(draft.location ?? '', 120)
+  const pastorUid = text(draft.pastorUid, 200)
+  if (!title || location === null || !pastorUid) return null
+  const day = typeof draft.day === 'string' && DAY.test(draft.day) ? draft.day : null
+  const weekdays =
+    Array.isArray(draft.weekdays) &&
+    draft.weekdays.length &&
+    draft.weekdays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+      ? [...new Set(draft.weekdays as number[])].sort()
+      : null
+  if (Boolean(day) === Boolean(weekdays)) return null
+  const time = typeof draft.time === 'string' && TIME.test(draft.time) ? draft.time : null
+  if (!time) return null
+  const until = weekdays && typeof draft.until === 'string' && DAY.test(draft.until) ? draft.until : null
+  const gatherBefore = Number(draft.gatherBefore ?? 0)
+  const gatherNote = text(draft.gatherNote ?? '', 300)
+  if (!Number.isInteger(gatherBefore) || gatherBefore < 0 || gatherBefore > 720 || gatherNote === null)
+    return null
+  return {
+    title,
+    location,
+    day,
+    weekdays,
+    time,
+    until,
+    pastorUid,
+    gatherBefore,
+    gatherNote: gatherBefore ? gatherNote : ''
+  }
+}
+
+/** The lines of a plan; null when they are not ones */
+export function parsePlan(value: unknown): PlanItem[] | null {
+  if (!Array.isArray(value) || value.length > 60) return null
+  const items = value.map((item) => {
+    const line = (item ?? {}) as Record<string, unknown>
+    const time = line.time === '' || line.time === null || line.time === undefined ? '' : line.time
+    const what = text(line.what, 200)
+    const who = text(line.who ?? '', 200)
+    if (typeof time !== 'string' || (time && !TIME.test(time)) || !what || who === null) return null
+    return { time, what, who }
+  })
+  return items.every(Boolean) ? (items as PlanItem[]) : null
 }
 
 /** The body of a change of a day; null when it is not one */
@@ -335,6 +462,18 @@ export interface ScheduleStore {
   change(eventId: string, day: string): Promise<DayChange | null>
   putChange(change: DayChange): Promise<void>
   deleteChange(eventId: string, day: string): Promise<void>
+  /** the services that may have days between the two days */
+  services(from: string, to: string): Promise<Service[]>
+  service(id: string): Promise<Service | null>
+  putService(service: Service): Promise<void>
+  /** the service goes with its plans; its teams stay, as events of their own */
+  deleteService(id: string): Promise<void>
+  /** the teams of a service */
+  teamsOf(serviceId: string): Promise<ScheduleEvent[]>
+  /** the usual plans, and the plans of the days between the two days */
+  plans(from: string, to: string): Promise<ServicePlan[]>
+  putPlan(plan: ServicePlan): Promise<void>
+  deletePlan(serviceId: string, day: string): Promise<void>
   /** the past goes: single events before the day, repeated ones that ended, the people and materials of past days */
   deletePast(today: string): Promise<void>
 }
@@ -361,9 +500,59 @@ interface EventRow {
   deputy_name: string | null
   approver_uid?: string | null
   approver_name?: string | null
+  service_id?: string | null
+  service_offset?: number | null
   created_by: string
   created_at: number
 }
+
+interface ServiceRow {
+  id: string
+  title: string
+  location: string
+  day: string | null
+  weekdays: string | null
+  time: string
+  until: string | null
+  pastor_uid: string
+  pastor_name: string
+  gather_before: number | null
+  gather_note: string | null
+  created_by: string
+  created_at: number
+}
+
+interface PlanRow {
+  service_id: string
+  day: string
+  items: string
+  updated_by: string
+  updated_at: number
+}
+
+const serviceOf = (row: ServiceRow): Service => ({
+  id: row.id,
+  title: row.title,
+  location: row.location,
+  day: row.day,
+  weekdays: row.weekdays ? row.weekdays.split(',').map(Number) : null,
+  time: row.time,
+  until: row.until,
+  pastorUid: row.pastor_uid,
+  pastorName: row.pastor_name,
+  gatherBefore: row.gather_before ?? 0,
+  gatherNote: row.gather_note ?? '',
+  createdBy: row.created_by,
+  createdAt: row.created_at
+})
+
+const planOf = (row: PlanRow): ServicePlan => ({
+  serviceId: row.service_id,
+  day: row.day,
+  items: JSON.parse(row.items) as PlanItem[],
+  updatedBy: row.updated_by,
+  updatedAt: row.updated_at
+})
 
 interface ParticipantRow {
   event_id: string
@@ -419,6 +608,8 @@ const eventOf = (row: EventRow): ScheduleEvent => ({
   deputyName: row.deputy_name,
   approverUid: row.approver_uid ?? null,
   approverName: row.approver_name ?? null,
+  serviceId: row.service_id ?? null,
+  serviceOffset: row.service_offset ?? 0,
   createdBy: row.created_by,
   createdAt: row.created_at
 })
@@ -512,7 +703,7 @@ export function d1Schedule(db: D1Database): ScheduleStore {
     async putEvent(e) {
       await db
         .prepare(
-          'INSERT OR REPLACE INTO events (id, type_id, ministry, title, description, location, day, weekdays, time, until, needed, times, slots, mode, applicants, responsible_uid, responsible_name, deputy_uid, deputy_name, approver_uid, approver_name, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+          'INSERT OR REPLACE INTO events (id, type_id, ministry, title, description, location, day, weekdays, time, until, needed, times, slots, mode, applicants, responsible_uid, responsible_name, deputy_uid, deputy_name, approver_uid, approver_name, service_id, service_offset, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )
         .bind(
           e.id,
@@ -536,6 +727,8 @@ export function d1Schedule(db: D1Database): ScheduleStore {
           e.deputyName,
           e.approverUid,
           e.approverName,
+          e.serviceId,
+          e.serviceOffset,
           e.createdBy,
           e.createdAt
         )
@@ -638,8 +831,81 @@ export function d1Schedule(db: D1Database): ScheduleStore {
     async rename(field, from, to) {
       const statements = [db.prepare(`UPDATE events SET ${field} = ? WHERE ${field} = ?`).bind(to, from)]
       if (field === 'location')
-        statements.push(db.prepare('UPDATE day_changes SET location = ? WHERE location = ?').bind(to, from))
+        statements.push(
+          db.prepare('UPDATE day_changes SET location = ? WHERE location = ?').bind(to, from),
+          db.prepare('UPDATE services SET location = ? WHERE location = ?').bind(to, from)
+        )
       await db.batch(statements)
+    },
+    async services(from, to) {
+      const { results } = await db
+        .prepare(
+          'SELECT * FROM services WHERE (day IS NOT NULL AND day BETWEEN ?1 AND ?2) OR (day IS NULL AND (until IS NULL OR until >= ?1)) ORDER BY time'
+        )
+        .bind(from, to)
+        .all<ServiceRow>()
+      return results.map(serviceOf)
+    },
+    async service(id) {
+      const row = await db.prepare('SELECT * FROM services WHERE id = ?').bind(id).first<ServiceRow>()
+      return row ? serviceOf(row) : null
+    },
+    async putService(v) {
+      await db
+        .prepare(
+          'INSERT OR REPLACE INTO services (id, title, location, day, weekdays, time, until, pastor_uid, pastor_name, gather_before, gather_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+        .bind(
+          v.id,
+          v.title,
+          v.location,
+          v.day,
+          v.weekdays ? v.weekdays.join(',') : null,
+          v.time,
+          v.until,
+          v.pastorUid,
+          v.pastorName,
+          v.gatherBefore,
+          v.gatherNote,
+          v.createdBy,
+          v.createdAt
+        )
+        .run()
+    },
+    async deleteService(id) {
+      await db.batch([
+        db.prepare('UPDATE events SET service_id = NULL, service_offset = 0 WHERE service_id = ?').bind(id),
+        db.prepare('DELETE FROM service_plans WHERE service_id = ?').bind(id),
+        db.prepare('DELETE FROM services WHERE id = ?').bind(id)
+      ])
+    },
+    async teamsOf(serviceId) {
+      const { results } = await db
+        .prepare('SELECT * FROM events WHERE service_id = ?')
+        .bind(serviceId)
+        .all<EventRow>()
+      return results.map(eventOf)
+    },
+    async plans(from, to) {
+      const { results } = await db
+        .prepare("SELECT * FROM service_plans WHERE day = '' OR day BETWEEN ? AND ?")
+        .bind(from, to)
+        .all<PlanRow>()
+      return results.map(planOf)
+    },
+    async putPlan(plan) {
+      await db
+        .prepare(
+          'INSERT OR REPLACE INTO service_plans (service_id, day, items, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)'
+        )
+        .bind(plan.serviceId, plan.day, JSON.stringify(plan.items), plan.updatedBy, plan.updatedAt)
+        .run()
+    },
+    async deletePlan(serviceId, day) {
+      await db
+        .prepare('DELETE FROM service_plans WHERE service_id = ? AND day = ?')
+        .bind(serviceId, day)
+        .run()
     },
     async changes(from, to) {
       const { results } = await db
@@ -714,7 +980,14 @@ export function d1Schedule(db: D1Database): ScheduleStore {
           .prepare(
             'DELETE FROM events WHERE (day IS NOT NULL AND day < ?1) OR (until IS NOT NULL AND until < ?1)'
           )
-          .bind(today)
+          .bind(today),
+        db
+          .prepare(
+            'DELETE FROM services WHERE (day IS NOT NULL AND day < ?1) OR (until IS NOT NULL AND until < ?1)'
+          )
+          .bind(today),
+        db.prepare("DELETE FROM service_plans WHERE day != '' AND day < ?").bind(today),
+        db.prepare('DELETE FROM service_plans WHERE service_id NOT IN (SELECT id FROM services)')
       ])
     }
   }
@@ -727,6 +1000,8 @@ export function memorySchedule(): ScheduleStore {
   let materials: Material[] = []
   let changes: DayChange[] = []
   let marks: MaterialMark[] = []
+  let services: Service[] = []
+  let plans: ServicePlan[] = []
   const markKey = (m: Pick<MaterialMark, 'eventId' | 'day' | 'role' | 'resource'>) =>
     `${m.eventId}|${m.day}|${m.role}|${m.resource}`
   const key = (p: Pick<Participant, 'eventId' | 'day' | 'uid'>) => `${p.eventId}|${p.day}|${p.uid}`
@@ -762,9 +1037,27 @@ export function memorySchedule(): ScheduleStore {
       void (marks = marks.filter((m) => markKey(m) !== markKey({ eventId, day, role, resource }))),
     rename: async (field, from, to) => {
       events = events.map((e) => (e[field] === from ? { ...e, [field]: to } : e))
-      if (field === 'location')
+      if (field === 'location') {
         changes = changes.map((c) => (c.location === from ? { ...c, location: to } : c))
+        services = services.map((v) => (v.location === from ? { ...v, location: to } : v))
+      }
     },
+    services: async (from, to) =>
+      services.filter((v) => (v.day ? v.day >= from && v.day <= to : !v.until || v.until >= from)),
+    service: async (id) => services.find((v) => v.id === id) ?? null,
+    putService: async (service) =>
+      void (services = [...services.filter((v) => v.id !== service.id), service]),
+    deleteService: async (id) => {
+      services = services.filter((v) => v.id !== id)
+      plans = plans.filter((p) => p.serviceId !== id)
+      events = events.map((e) => (e.serviceId === id ? { ...e, serviceId: null, serviceOffset: 0 } : e))
+    },
+    teamsOf: async (serviceId) => events.filter((e) => e.serviceId === serviceId),
+    plans: async (from, to) => plans.filter((p) => p.day === '' || (p.day >= from && p.day <= to)),
+    putPlan: async (plan) =>
+      void (plans = [...plans.filter((p) => !(p.serviceId === plan.serviceId && p.day === plan.day)), plan]),
+    deletePlan: async (serviceId, day) =>
+      void (plans = plans.filter((p) => !(p.serviceId === serviceId && p.day === day))),
     changes: async (from, to) => changes.filter((c) => c.day >= from && c.day <= to),
     change: async (eventId, day) => changes.find((c) => c.eventId === eventId && c.day === day) ?? null,
     putChange: async (change) =>
@@ -780,6 +1073,10 @@ export function memorySchedule(): ScheduleStore {
       materials = materials.filter((m) => m.day >= today)
       marks = marks.filter((m) => m.day >= today)
       events = events.filter((e) => !(e.day && e.day < today) && !(e.until && e.until < today))
+      services = services.filter((v) => !(v.day && v.day < today) && !(v.until && v.until < today))
+      plans = plans.filter(
+        (p) => (p.day === '' || p.day >= today) && services.some((v) => v.id === p.serviceId)
+      )
     }
   }
 }

@@ -833,5 +833,220 @@ export const calendar = {
     ua: 'Пізніше',
     ru: 'Позже',
     en: 'Later'
+  },
+  addService: {
+    ua: 'Додати богослужіння',
+    ru: 'Добавить богослужение',
+    en: 'Add a service'
+  },
+  editService: {
+    ua: 'Змінити богослужіння',
+    ru: 'Изменить богослужение',
+    en: 'Change the service'
+  },
+  removeService: {
+    ua: 'Видалити богослужіння (команди служінь залишаться)',
+    ru: 'Удалить богослужение (команды служений останутся)',
+    en: 'Remove the service (the teams stay)'
+  },
+  serviceHint: {
+    ua: 'Команди служінь — порядок, прославлення, ведучі, підготовка залу — додаються до богослужіння й беруть його дати та місце.',
+    ru: 'Команды служений — порядок, прославление, ведущие, подготовка зала — добавляются к богослужению и берут его даты и место.',
+    en: 'The teams of the ministries (order, worship, hosts, the preparation of the hall) join the service and take its dates and place.'
+  },
+  serviceTitle: {
+    ua: 'Назва, напр. «Недільне богослужіння»',
+    ru: 'Название, напр. «Воскресное богослужение»',
+    en: 'Title, e.g. "Sunday service"'
+  },
+  serviceStart: {
+    ua: 'Початок',
+    ru: 'Начало',
+    en: 'Begins at'
+  },
+  servicePastor: {
+    ua: 'Пастор (складає план служіння)',
+    ru: 'Пастор (составляет план служения)',
+    en: 'Pastor (makes the plan)'
+  },
+  gathering: {
+    ua: 'Збір усіх служителів',
+    ru: 'Сбор всех служителей',
+    en: 'The gathering of all who serve'
+  },
+  noGathering: {
+    ua: 'Без спільного збору',
+    ru: 'Без общего сбора',
+    en: 'No gathering'
+  },
+  before: {
+    ua: 'за {time} до початку',
+    ru: 'за {time} до начала',
+    en: '{time} before'
+  },
+  hoursShort: {
+    ua: 'год',
+    ru: 'ч',
+    en: 'h'
+  },
+  minutesShort: {
+    ua: 'хв',
+    ru: 'мин',
+    en: 'min'
+  },
+  gatherNote: {
+    ua: 'Навіщо збір, напр. «спільна молитва й настанови»',
+    ru: 'Зачем сбор, напр. «общая молитва и наставления»',
+    en: 'What for, e.g. "prayer together and a word"'
+  },
+  gatheringAt: {
+    ua: 'Збір служителів о {time}',
+    ru: 'Сбор служителей в {time}',
+    en: 'All who serve gather at {time}'
+  },
+  gatheringHint: {
+    ua: 'Усім учасникам богослужіння нагадування надійде напередодні ввечері, а час збору буде в кожному запрошенні.',
+    ru: 'Всем участникам богослужения напоминание придёт накануне вечером, а время сбора будет в каждом приглашении.',
+    en: 'Everyone who serves is reminded the evening before; the time is in every invitation too.'
+  },
+  plan: {
+    ua: 'План служіння',
+    ru: 'План служения',
+    en: 'The plan of the service'
+  },
+  noPlan: {
+    ua: 'План ще не складено',
+    ru: 'План ещё не составлен',
+    en: 'No plan yet'
+  },
+  makePlan: {
+    ua: 'Скласти план',
+    ru: 'Составить план',
+    en: 'Make the plan'
+  },
+  editPlan: {
+    ua: 'Змінити план',
+    ru: 'Изменить план',
+    en: 'Change the plan'
+  },
+  usualPlan: {
+    ua: 'Звичайний план',
+    ru: 'Обычный план',
+    en: 'The usual plan'
+  },
+  dayPlan: {
+    ua: 'План на цю дату',
+    ru: 'План на эту дату',
+    en: 'The plan of this day'
+  },
+  planScopeHint: {
+    ua: 'Звичайний план діє на кожне богослужіння; план на дату — лише цього дня (свято, гості).',
+    ru: 'Обычный план действует на каждое богослужение; план на дату — только в этот день (праздник, гости).',
+    en: 'The usual plan holds for every service; the plan of a day for that day only (a feast, guests).'
+  },
+  backToUsual: {
+    ua: 'Повернути звичайний план',
+    ru: 'Вернуть обычный план',
+    en: 'Back to the usual plan'
+  },
+  planTime: {
+    ua: 'Час',
+    ru: 'Время',
+    en: 'Time'
+  },
+  planWhat: {
+    ua: 'Що відбувається',
+    ru: 'Что происходит',
+    en: 'What'
+  },
+  planWho: {
+    ua: 'Хто веде',
+    ru: 'Кто ведёт',
+    en: 'Who'
+  },
+  addPlanLine: {
+    ua: 'Додати пункт',
+    ru: 'Добавить пункт',
+    en: 'Add a line'
+  },
+  addTeam: {
+    ua: 'Команда служіння',
+    ru: 'Команда служения',
+    en: 'A team'
+  },
+  noTeams: {
+    ua: 'Команд служінь ще немає',
+    ru: 'Команд служений ещё нет',
+    en: 'No teams yet'
+  },
+  serviceField: {
+    ua: 'Богослужіння',
+    ru: 'Богослужение',
+    en: 'Service'
+  },
+  ownEvent: {
+    ua: 'Окрема подія (не в богослужінні)',
+    ru: 'Отдельное событие (не в богослужении)',
+    en: 'An event of its own (not at a service)'
+  },
+  teamStart: {
+    ua: 'Початок команди',
+    ru: 'Начало команды',
+    en: 'The team begins'
+  },
+  withStart: {
+    ua: 'Разом із початком богослужіння',
+    ru: 'Вместе с началом богослужения',
+    en: 'With the service'
+  },
+  allDates: {
+    ua: 'Усі дати богослужіння',
+    ru: 'Все даты богослужения',
+    en: 'All the days of the service'
+  },
+  oneDate: {
+    ua: 'Лише одна дата',
+    ru: 'Только одна дата',
+    en: 'One day only'
+  },
+  pastorOf: {
+    ua: 'Пастор',
+    ru: 'Пастор',
+    en: 'Pastor'
+  },
+  moveUp: {
+    ua: 'Вище',
+    ru: 'Выше',
+    en: 'Up'
+  },
+  sectionWhat: {
+    ua: 'Що',
+    ru: 'Что',
+    en: 'What'
+  },
+  sectionWhen: {
+    ua: 'Коли й де',
+    ru: 'Когда и где',
+    en: 'When and where'
+  },
+  sectionWho: {
+    ua: 'Хто служить',
+    ru: 'Кто служит',
+    en: 'Who serves'
+  },
+  sectionPeople: {
+    ua: 'Як набирати людей',
+    ru: 'Как набирать людей',
+    en: 'How people join'
+  },
+  sectionApproval: {
+    ua: 'Затвердження матеріалів',
+    ru: 'Утверждение материалов',
+    en: 'The approval of the materials'
+  },
+  addDescription: {
+    ua: 'Додати опис',
+    ru: 'Добавить описание',
+    en: 'Add a description'
   }
 }

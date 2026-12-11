@@ -24,6 +24,8 @@ const event = (change: Partial<ScheduleEvent>): ScheduleEvent => ({
   deputyName: null,
   approverUid: null,
   approverName: null,
+  serviceId: null,
+  serviceOffset: 0,
   createdBy: 'u',
   createdAt: 0,
   ...change

@@ -108,6 +108,53 @@ export interface ScheduleEvent {
   approverName: string | null
   /** who approves them now: the pastor, and the pastors standing in for them */
   approvers?: string[]
+  /** the team of a ministry at a service: its days and place are the service's (null: an event of its own) */
+  serviceId: string | null
+  /** the team begins so many minutes before the service */
+  serviceOffset: number
+}
+
+/**
+ * A service of the church at a place (the Sunday service at the center, see worker/src/schedule.ts):
+ * when it begins, the pastor of the place who makes its plan, the gathering of all who serve at it
+ */
+export interface Service {
+  id: string
+  title: string
+  location: string
+  day: string | null
+  weekdays: number[] | null
+  time: string
+  until: string | null
+  pastorUid: string
+  pastorName: string
+  /** all who serve gather so many minutes before it, to pray together and hear the word (0: none) */
+  gatherBefore: number
+  gatherNote: string
+}
+
+export type ServiceDraft = Omit<Service, 'id' | 'pastorName'>
+
+/** A line of the plan of a service: "10:30 Оголошення — ведучий" */
+export interface PlanItem {
+  time: string
+  what: string
+  who: string
+}
+
+/** The plan of a service: the usual one (day ''), or the one of a day */
+export interface ServicePlan {
+  serviceId: string
+  day: string
+  items: PlanItem[]
+  updatedBy: string
+}
+
+/** "10:00" so many minutes earlier ("08:00" for 120); not before midnight */
+export const earlier = (time: string, minutes: number) => {
+  const [hours, mins] = time.split(':').map(Number) as [number, number]
+  const total = Math.max(0, hours * 60 + mins - minutes)
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
 export type EventDraft = Pick<
@@ -129,6 +176,8 @@ export type EventDraft = Pick<
   | 'responsibleUid'
   | 'deputyUid'
   | 'approverUid'
+  | 'serviceId'
+  | 'serviceOffset'
 >
 
 export interface Participant {
@@ -230,6 +279,21 @@ export interface Occurrence {
   /** the kinds of materials marked ready */
   marks: MaterialMark[]
   issues: Issue[]
+}
+
+/** One day of a service: its plan (of the day, or the usual one) and the teams of the ministries */
+export interface ServiceDay {
+  service: Service
+  day: string
+  /** the plan of the day, else the usual one; null: none yet */
+  plan: ServicePlan | null
+  /** the day has a plan of its own */
+  ownPlan: boolean
+  /** the usual plan of the service */
+  usual: ServicePlan | null
+  /** the gathering of all who serve: 'HH:MM', or null */
+  gathering: string | null
+  teams: Occurrence[]
 }
 
 /** The time of an event on a day: the change of the day, the time of its weekday, or its time */
@@ -381,6 +445,10 @@ export const useScheduleStore = defineStore('schedule', () => {
   const pastors = shallowRef<string[]>([])
   const marks = shallowRef<MaterialMark[]>([])
   const changes = shallowRef<DayChange[]>([])
+  /** the services of the church, their days and plans */
+  const services = shallowRef<Service[]>([])
+  const serviceDays = shallowRef<{ serviceId: string; day: string }[]>([])
+  const servicePlans = shallowRef<ServicePlan[]>([])
   const types = shallowRef<EventType[]>([])
   /** the resources of the ministries: the kinds of materials */
   const materialKinds = shallowRef<MaterialKind[]>([])
@@ -454,6 +522,41 @@ export const useScheduleStore = defineStore('schedule', () => {
     )
   })
 
+  /** the services of a day, with their plans and the shown teams */
+  const servicesOf = (day: string): ServiceDay[] =>
+    serviceDays.value
+      .filter((item) => item.day === day)
+      .flatMap(({ serviceId }) => {
+        const service = services.value.find((item) => item.id === serviceId)
+        if (!service) return []
+        const own = servicePlans.value.find((plan) => plan.serviceId === serviceId && plan.day === day)
+        const usual = servicePlans.value.find((plan) => plan.serviceId === serviceId && plan.day === '')
+        return [
+          {
+            service,
+            day,
+            plan: own ?? usual ?? null,
+            ownPlan: Boolean(own),
+            usual: usual ?? null,
+            gathering: service.gatherBefore ? earlier(service.time, service.gatherBefore) : null,
+            teams: (byDay.value.get(day) ?? []).filter((item) => item.event.serviceId === serviceId)
+          }
+        ]
+      })
+      .sort((a, b) => a.service.time.localeCompare(b.service.time))
+
+  /** the service of a team, when it is one */
+  const serviceOf = (event: Pick<ScheduleEvent, 'serviceId'>) =>
+    event.serviceId ? services.value.find((item) => item.id === event.serviceId) : undefined
+
+  /** the user may create services: the planners and the pastors */
+  const canCreateService = computed(
+    () => worker.manages('schedule') || Boolean(worker.rights.approveMaterials)
+  )
+  /** the user plans the service: the planners, its pastor */
+  const leadsService = (service: Pick<Service, 'pastorUid'>) =>
+    worker.manages('schedule') || service.pastorUid === user.uid
+
   /** the shown occurrences by day */
   const byDay = computed(() => {
     const map = new Map<string, Occurrence[]>()
@@ -514,8 +617,14 @@ export const useScheduleStore = defineStore('schedule', () => {
       calendar?: CalendarSettings
       changes?: DayChange[]
       addresses?: Record<string, Place>
+      services?: Service[]
+      serviceDays?: { serviceId: string; day: string }[]
+      plans?: ServicePlan[]
       today: string
     }>('GET', `/schedule${query}`)
+    services.value = answer.services ?? []
+    serviceDays.value = answer.serviceDays ?? []
+    servicePlans.value = answer.plans ?? []
     events.value = answer.events.map((event) => ({
       ...event,
       typeId: event.typeId ?? null,
@@ -523,7 +632,9 @@ export const useScheduleStore = defineStore('schedule', () => {
       times: event.times ?? null,
       applicants: event.applicants ?? 'ministry',
       approverUid: event.approverUid ?? null,
-      approverName: event.approverName ?? null
+      approverName: event.approverName ?? null,
+      serviceId: event.serviceId ?? null,
+      serviceOffset: event.serviceOffset ?? 0
     }))
     days.value = answer.days
     participants.value = answer.participants.map((item) => ({ ...item, role: item.role ?? null }))
@@ -578,6 +689,26 @@ export const useScheduleStore = defineStore('schedule', () => {
     await reload()
     return event
   }
+
+  const saveService = async (draft: ServiceDraft, id?: string) => {
+    const { service } = await worker.request<{ service: Service }>(
+      id ? 'PUT' : 'POST',
+      id ? `/schedule/services/${encodeURIComponent(id)}` : '/schedule/services',
+      draft
+    )
+    await reload()
+    return service
+  }
+
+  /** the service goes; its teams stay, as events of their own */
+  const deleteService = async (id: string) => {
+    await worker.request('DELETE', `/schedule/services/${encodeURIComponent(id)}`)
+    await reload()
+  }
+
+  /** the plan of a service: the usual one (day ''), or of a day; no items: the day takes the usual one */
+  const savePlan = (serviceId: string, day: string, items: PlanItem[]) =>
+    act('PUT', '/schedule/plans', { serviceId, day, items })
 
   const deleteEvent = async (id: string) => {
     await worker.request('DELETE', `/schedule/events/${encodeURIComponent(id)}`)
@@ -740,6 +871,14 @@ export const useScheduleStore = defineStore('schedule', () => {
     setMark,
     pastors,
     reviews,
-    reviewMaterial
+    reviewMaterial,
+    services,
+    servicesOf,
+    serviceOf,
+    canCreateService,
+    leadsService,
+    saveService,
+    deleteService,
+    savePlan
   }
 })
