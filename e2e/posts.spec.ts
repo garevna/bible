@@ -300,7 +300,10 @@ test('the pictures: the private channel connected, a picture asked, uploaded, ch
   await expect
     .poll(() => requests.find((request) => request.path === '/posts/s1/publish'))
     .toMatchObject({ body: { imageFrom: 'pic' } })
+  // the window that says where it went opens after the answer: closed once it is there
+  await expect(dialog(page)).toContainText('Повідомлення надіслано в канал «Канал ХХЦ»')
   await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
 
   // a picture asked of the user: uploaded from the device, seen, sent
   await page.getByRole('tab', { name: /Доручення/ }).click()
