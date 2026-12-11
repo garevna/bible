@@ -4,6 +4,7 @@ import { common } from './common'
 import { groups } from './groups'
 import { header } from './header'
 import { keywords } from './keywords'
+import { marathon } from './marathon'
 import { messages } from './messages'
 import { nestedDraggable } from './nestedDraggable'
 import { news } from './news'
@@ -25,6 +26,7 @@ export const languages = {
   groups,
   header,
   keywords,
+  marathon,
   messages,
   nestedDraggable,
   news,

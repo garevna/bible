@@ -118,7 +118,8 @@
         />
       </div>
       <!-- a marathon (e.g. of prayer): every hour a role of its own, with its people -->
-      <template v-if="canHourly">
+      <!-- the hours of an event made so before the marathons had their own place -->
+      <template v-if="canHourly && madeHourly">
         <v-switch
           :model-value="hourly"
           inset
@@ -448,6 +449,8 @@ function setApproval(on: boolean | null) {
 
 /** a marathon: every hour from the time of the event to this one, so many people an hour */
 const hourly = ref(false)
+/** the event was made with hours (a marathon is made apart now: «Додати марафон») */
+const madeHourly = ref(false)
 const hourlyTo = ref('')
 const perHour = ref(1)
 
@@ -520,6 +523,7 @@ watch(open, (value) => {
   times.value = { ...event?.times }
   const hours = event ? hourlyOf(event.slots) : null
   hourly.value = Boolean(hours)
+  madeHourly.value = Boolean(hours)
   hourlyTo.value = hours?.to ?? ''
   perHour.value = hours?.perHour ?? 1
   schedule.loadChoices().catch(() => undefined)

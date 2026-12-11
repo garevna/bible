@@ -30,6 +30,13 @@ import {
   type RoleDef,
   type Rights
 } from './roles'
+import {
+  d1Marathons,
+  handleMarathons,
+  handlePublicMarathon,
+  remindMarathons,
+  type MarathonsStore
+} from './marathons'
 import { d1Schedule, localDay, type ScheduleStore } from './schedule'
 import { deleteExpiredUserKeys, moveUsers, usersStore } from './userStore'
 import { cached, remoteBooks, remoteChapter, REMOTE_BIBLES, RemoteError } from './remoteBible'
@@ -234,6 +241,8 @@ export interface Deps {
   news?: NewsStore
   /** the home groups, their members and the requests to join them; D1 when not given */
   groups?: GroupsStore
+  /** the marathons of prayer; D1 when not given */
+  marathons?: MarathonsStore
   now?: () => number
 }
 
@@ -310,7 +319,14 @@ const ROUTES = [
   /^POST \/schedule\/(apply|approve|unapprove|role|answer|announce|guest)$/,
   /^PUT \/schedule\/days$/,
   /^(POST|PUT|DELETE) \/schedule\/services(\/[^/]+)?$/,
-  /^PUT \/schedule\/plans$/
+  /^PUT \/schedule\/plans$/,
+  /^GET \/public\/marathons\/[^/]+$/,
+  /^POST \/public\/marathons\/[^/]+\/signup$/,
+  /^(GET|POST) \/marathons$/,
+  /^(PUT|DELETE) \/marathons\/[^/]+$/,
+  /^PUT \/marathons\/[^/]+\/roles$/,
+  /^POST \/marathons\/[^/]+\/(decline|people|stream)$/,
+  /^DELETE \/marathons\/[^/]+\/people\/[^/]+$/
 ]
 
 const DAY = 24 * 60 * 60 * 1000
@@ -893,6 +909,14 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
 
   // the translations read online: for guests too, one chapter at a time
   if (pathname.startsWith('/bible/')) return handleRemoteBible(pathname, request, env, deps, json)
+
+  // the open form of a marathon: anyone signs up for some hours, without the app
+  if (pathname.startsWith('/public/marathons/'))
+    return handlePublicMarathon(
+      request,
+      { store: deps.marathons ?? d1Marathons(env.DB), now: deps.now?.() ?? Date.now() },
+      json
+    )
 
   const token = request.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1]
   if (!token) return json({ error: 'unauthorized' }, 401)
@@ -1872,6 +1896,29 @@ export async function handle(request: Request, env: Env, deps: Deps = defaultDep
     return json({ roles, leaders: leadersOf(next, handovers) })
   }
 
+  // the marathons of prayer: anyone signed in sees them and signs up; the organizers plan them
+  if (pathname.startsWith('/marathons')) {
+    const users = await listUsers(env.USERS, env.OWNERS, true)
+    return handleMarathons(
+      request,
+      {
+        me,
+        plans: can('schedule'),
+        leads: ministryRightsOf(ministryRoles, me.uid, handovers).leads.length > 0,
+        servants: users.filter((user) => serves(roles, user.role)),
+        store: deps.marathons ?? d1Marathons(env.DB),
+        messages: deps.messages ?? d1Store(env.DB),
+        bot: botFor(env, deps, users),
+        postToChannel: async (html) => {
+          if (!telegram) throw new Error('no channel')
+          await sendMessages(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, [html], deps.fetcher)
+        },
+        now: deps.now?.() ?? Date.now()
+      },
+      json
+    )
+  }
+
   if (pathname.startsWith('/schedule')) {
     // a reader may see and apply to the open events for everyone
     const context = await scheduleContext(
@@ -2250,6 +2297,8 @@ async function handleMessages(
 
 /** the evening cron (see wrangler.toml): the gatherings of tomorrow's services */
 const GATHERINGS_CRON = '0 15 * * *'
+/** every hour (see wrangler.toml): the hours of the marathons coming */
+const MARATHONS_CRON = '30 * * * *'
 
 export default {
   // the users and the settings: KV, or D1 once they moved there (see userStore.ts)
@@ -2257,6 +2306,21 @@ export default {
     handle(request, { ...env, USERS: await usersStore(env.USERS, env.DB) }),
   // once a day: the expired messages and the past events go
   scheduled: async (event: ScheduledController, env: Env) => {
+    // half an hour before an hour of a marathon: its helpers get its people, the people a word
+    if (event.cron === MARATHONS_CRON) {
+      const store = await usersStore(env.USERS, env.DB)
+      const roles = await getRoles(store)
+      const users = await listUsers(store, env.OWNERS, true)
+      const told = await remindMarathons({
+        store: d1Marathons(env.DB),
+        messages: d1Store(env.DB),
+        bot: botFor({ ...env, USERS: store }, defaultDeps, users),
+        servants: users.filter((user) => serves(roles, user.role)),
+        now: Date.now()
+      })
+      if (told) console.log(`marathons: ${told} people told`)
+      return
+    }
     // the evening: all who serve at the services of tomorrow are told when they gather
     if (event.cron === GATHERINGS_CRON) {
       const tomorrow = localDay(Date.now() + DAY)
@@ -2281,6 +2345,8 @@ export default {
     // the published and returned posts and the done tasks: kept two months
     await d1Posts(env.DB).deleteOld(Date.now() - 60 * DAY)
     await d1Schedule(env.DB).deletePast(localDay(Date.now()))
+    // the marathons that ended go, with the phones of their people
+    await d1Marathons(env.DB).deleteOld(localDay(Date.now() - 4 * DAY))
 
     try {
       const copied = await moveUsers(env.USERS, env.DB)

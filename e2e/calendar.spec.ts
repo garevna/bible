@@ -69,8 +69,38 @@ const sunday = {
   gatherNote: 'спільна молитва'
 }
 
+/** a marathon of prayer from 20:00 today, three hours: the pastor of the first hour, two people */
+const marathonOf = (day: string) => ({
+  id: 'm1',
+  title: 'Молитовний марафон',
+  day,
+  start: '20:00',
+  hours: 3,
+  helpers: 1,
+  note: 'За Україну',
+  responsibleUid: 'e2e-uid',
+  responsibleName: 'E2E',
+  labels: ['20:00–21:00', '21:00–22:00', '22:00–23:00'],
+  roles: [{ hour: 0, role: 'pastor', place: 0, uid: 'pastor-uid', name: 'Пастор Іван', declined: false }],
+  streams: [],
+  counts: [2, 1, 0],
+  total: 2,
+  mine: [],
+  people: [
+    { id: 'p1', name: 'Ганна Петрівна', phone: '+380671234567', uid: null, first: 0, last: 1, addedBy: null },
+    { id: 'p2', name: 'Іван', phone: '+380931112233', uid: null, first: 0, last: 0, addedBy: 'e2e-uid' }
+  ],
+  organizes: true
+})
+
 /** The worker (see playwright.config.ts): a minister of the prayer ministry, or a planner of the schedule */
-async function fakeWorker(page: Page, planner = false, pastor = false, withService = false) {
+async function fakeWorker(
+  page: Page,
+  planner = false,
+  pastor = false,
+  withService = false,
+  withMarathon = false
+) {
   const posted: { path: string; body: unknown }[] = []
   // the materials sent: the calendar has them (without their posts), the window of a kind with them
   const materials: Record<string, unknown>[] = []
@@ -121,6 +151,8 @@ async function fakeWorker(page: Page, planner = false, pastor = false, withServi
       })
     }
     if (path === '/types') return route.fulfill({ json: { types: [] } })
+    if (path === '/marathons' && request.method() === 'GET')
+      return route.fulfill({ json: { marathons: withMarathon ? [marathonOf(TODAY)] : [] } })
     if (path === '/messages') return route.fulfill({ json: { messages: [], unread: 0 } })
     if (path === '/ministries') {
       return route.fulfill({
@@ -561,38 +593,6 @@ test('a planner approves, gives roles, adds materials, and invites after creatin
   await expect(page.getByText('Запрошень надіслано: 1')).toBeVisible()
 })
 
-test('a marathon of prayer: every hour a role of its own, with its people', async ({ page }) => {
-  const posted = await fakeWorker(page, true)
-  await signIn(page)
-  await openService(page, 'Календар служінь')
-  await page.getByRole('button', { name: 'Додати подію' }).click()
-  const form = dialog(page)
-  await form.locator('.v-select', { hasText: 'Служіння' }).first().click()
-  await page.locator('.v-overlay--active .v-list-item').first().click()
-  await form.getByLabel('Час', { exact: true }).fill('20:00')
-  await form.getByLabel('Щогодини (марафон)').check()
-  await form.getByLabel('До', { exact: true }).fill('23:00')
-  await form.getByLabel('Людей щогодини').fill('2')
-  // the hours, made of the times
-  await expect(form.locator('.v-chip', { hasText: '–' })).toHaveText([
-    '20:00–21:00 ×2',
-    '21:00–22:00 ×2',
-    '22:00–23:00 ×2'
-  ])
-  await form.getByRole('button', { name: 'Зберегти' }).click()
-  await expect
-    .poll(() => posted.find((item) => item.path === '/schedule/events')?.body)
-    .toMatchObject({
-      time: '20:00',
-      times: null,
-      slots: [
-        { name: '20:00–21:00', count: 2, materials: false },
-        { name: '21:00–22:00', count: 2, materials: false },
-        { name: '22:00–23:00', count: 2, materials: false }
-      ]
-    })
-})
-
 test('a pastor approves the materials of a service, or returns them; away, forwards the approval', async ({
   page
 }) => {
@@ -742,4 +742,96 @@ test('a pastor adds a service: its place, days, pastor and the gathering of all 
         gatherNote: 'молитва'
       }
     })
+})
+
+test('a marathon of prayer: the roles of its hours, the people with their phones, the stream', async ({
+  page,
+  context
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const posted = await fakeWorker(page, true, true, false, true)
+  await signIn(page)
+  await openService(page, 'Календар служінь')
+
+  const marathon = page.locator('.marathon', { hasText: 'Молитовний марафон' })
+  await expect(marathon).toContainText('Ролі: 1 з 9 · Записалися: 2')
+  // the organizer sends the link of the open form around
+  await marathon.getByRole('button', { name: 'Скопіювати посилання' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('?marathon=m1')
+
+  // the user signs up for two hours
+  await marathon.locator('.v-select', { hasText: 'До' }).click()
+  await page.locator('.v-overlay--active .v-list-item', { hasText: '21:00–22:00' }).click()
+  await marathon.getByRole('button', { name: 'Записатися на молитву' }).click()
+  await expect
+    .poll(() => posted.at(-1))
+    .toEqual({ path: '/marathons/m1/people', body: { first: 0, last: 1, self: true } })
+
+  // the hours: the helper of the first one given
+  await marathon.getByRole('button', { name: 'Години марафону' }).click()
+  const first = marathon.locator('.hour[data-hour="0"]')
+  await expect(first.locator('[data-role="pastor"]')).toContainText('Пастор Іван')
+  await first.locator('[data-role="helper"]').click()
+  await dialog(page).locator('.v-autocomplete').click()
+  await page.locator('.v-overlay--active .v-list-item', { hasText: 'Співачка' }).click()
+  await dialog(page).getByRole('button', { name: 'Зберегти' }).click()
+  await expect
+    .poll(() => posted.at(-1))
+    .toEqual({
+      path: '/marathons/m1/roles',
+      body: { hour: 0, role: 'helper', place: 0, uid: 'singer-uid' }
+    })
+
+  // the people of the hour with their phones, for the Viber group; somebody who called
+  await first.getByRole('button', { name: '2' }).click()
+  await expect(first.locator('.hour__people')).toContainText('1. Ганна Петрівна')
+  await first.getByRole('button', { name: 'Скопіювати телефони' }).click()
+  // (Windows puts \r\n between the lines)
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, '')).toBe(
+    '+380671234567\n+380931112233'
+  )
+  await first.getByLabel('Прізвище, ім’я, по батькові').fill('Марія')
+  await first.getByLabel('Телефон').fill('0501234567')
+  await first.getByRole('button', { name: 'Записати людину (дзвінок)' }).click()
+  await expect
+    .poll(() => posted.at(-1))
+    .toEqual({
+      path: '/marathons/m1/people',
+      body: { name: 'Марія', phone: '0501234567', first: 0, last: 0, self: false }
+    })
+
+  // the stream: its link goes to the channel
+  await first.getByLabel('Посилання на ефір (YouTube)').fill('https://youtu.be/live1')
+  await first.getByRole('button', { name: 'Опублікувати в каналі' }).click()
+  await expect
+    .poll(() => posted.at(-1))
+    .toEqual({ path: '/marathons/m1/stream', body: { hour: 0, url: 'https://youtu.be/live1' } })
+})
+
+test('the open form of a marathon: anyone signs up, without signing in', async ({ page }) => {
+  const sent: unknown[] = []
+  await page.route('**/worker-test/public/marathons/m1**', async (route: Route) => {
+    if (route.request().method() === 'POST') {
+      sent.push(route.request().postDataJSON())
+      return route.fulfill({ json: { ok: true } })
+    }
+    const { id, title, day, start, hours, note, labels } = marathonOf(TODAY)
+    return route.fulfill({ json: { marathon: { id, title, day, start, hours, note, labels } } })
+  })
+  await page.goto('./?marathon=m1')
+  const form = dialog(page)
+  await expect(form).toContainText('Запис на молитовний марафон')
+  await expect(form).toContainText('За Україну')
+  await form.getByLabel('Прізвище, ім’я, по батькові').fill('Ганна Петрівна')
+  await form.getByLabel('Телефон').fill('067 123 45 67')
+  await form.locator('.v-select').first().click()
+  await page.locator('.v-overlay--active .v-list-item', { hasText: '21:00–22:00' }).click()
+  await form.locator('.v-select').last().click()
+  await page.locator('.v-overlay--active .v-list-item', { hasText: '22:00–23:00' }).click()
+  await form.getByRole('button', { name: 'Записатися' }).click()
+  await expect(form).toContainText('Дякуємо! Вас записано.')
+  expect(sent).toEqual([{ name: 'Ганна Петрівна', phone: '067 123 45 67', first: 1, last: 2, website: '' }])
+  // closed: the address is the app's again
+  await form.getByRole('button', { name: 'Закрити' }).last().click()
+  await expect(page).not.toHaveURL(/marathon=/)
 })

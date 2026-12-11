@@ -9,6 +9,7 @@
       <StatusRequestDialog />
       <StatusGrantedDialog />
       <ImageSourceDialog />
+      <MarathonSignup v-if="marathonLink" />
 
       <component :is="view" v-if="view" />
     </v-main>
@@ -35,6 +36,9 @@ const HandoverBanner = defineAsyncComponent(() => import('@/components/HandoverB
 const StatusRequestDialog = defineAsyncComponent(() => import('@/components/user/StatusRequestDialog.vue'))
 const StatusGrantedDialog = defineAsyncComponent(() => import('@/components/user/StatusGrantedDialog.vue'))
 const ImageSourceDialog = defineAsyncComponent(() => import('@/components/ImageSourceDialog.vue'))
+const MarathonSignup = defineAsyncComponent(() => import('@/components/MarathonSignup.vue'))
+/** the link of the open form of a marathon: "…?marathon=<id>" */
+const marathonLink = new URLSearchParams(location.search).has('marathon')
 
 const views = {
   Home: defineAsyncComponent(() => import('@/views/Home.vue')),

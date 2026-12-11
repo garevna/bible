@@ -301,6 +301,23 @@ export const useWorkerStore = defineStore('worker', () => {
     return data as T
   }
 
+  /** A request without a token: the open form of a marathon, for anyone */
+  async function callOpen<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+    let response: Response
+    try {
+      response = await fetch(`${workerUrl}${path}`, {
+        method,
+        headers: body ? { 'content-type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined
+      })
+    } catch {
+      throw new WorkerError('unreachable')
+    }
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new WorkerError(data.message || data.error || String(response.status), data)
+    return data as T
+  }
+
   /** Asks the worker who the signed in user is; guests and errors leave the reader role */
   async function loadRole() {
     role.value = READER
@@ -607,6 +624,8 @@ export const useWorkerStore = defineStore('worker', () => {
   return {
     /** a request to the worker with the token of the user (for other stores, e.g. the schedule) */
     request: call,
+    /** a request without a token (the open form of a marathon) */
+    requestOpen: callOpen,
     requestBlob,
     channelPost,
     role,

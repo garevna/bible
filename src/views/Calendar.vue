@@ -16,6 +16,16 @@
           {{ text.addService }}
         </v-btn>
         <v-btn
+          v-if="marathons.canCreate"
+          variant="tonal"
+          color="buttons"
+          class="text-none"
+          prepend-icon="mdi-hands-pray"
+          @click="editMarathon(null)"
+        >
+          {{ marathonText.addMarathon }}
+        </v-btn>
+        <v-btn
           v-if="schedule.canCreate"
           variant="tonal"
           color="buttons"
@@ -50,7 +60,12 @@
       <!-- the events of the chosen day -->
       <section v-if="selected" class="day">
         <h3 class="day-title">{{ dayTitle(selected) }}</h3>
-        <p v-if="!busy && !dayItems.length && !dayServices.length" class="text-medium-emphasis">
+        <!-- the marathons of prayer going on that day -->
+        <MarathonCard v-for="item of dayMarathons" :key="item.id" :marathon="item" @edit="editMarathon" />
+        <p
+          v-if="!busy && !dayItems.length && !dayServices.length && !dayMarathons.length"
+          class="text-medium-emphasis"
+        >
           {{ text.dayEmpty }}
         </p>
         <!-- the services of the day: the plan, and the teams of the ministries at them -->
@@ -93,6 +108,7 @@
     />
     <ServiceDialog v-model="serviceDialog" :service="editingService" :start-day="selected" />
     <PlanDialog v-model="planDialog" :service-day="planning" />
+    <MarathonDialog v-model="marathonDialog" :marathon="editingMarathon" :start-day="selected" />
     <DayDialog v-model="dayDialog" :occurrence="changing" />
     <InvitationsDialog v-model="invitationsDialog" :event="inviting" :day="invitingDay" @sent="showSent" />
 
@@ -125,11 +141,14 @@ import EventDialog from '@/components/calendar/EventDialog.vue'
 import InvitationsDialog from '@/components/calendar/InvitationsDialog.vue'
 import MonthGrid from '@/components/calendar/MonthGrid.vue'
 import PendingApprovals from '@/components/calendar/PendingApprovals.vue'
+import MarathonCard from '@/components/calendar/MarathonCard.vue'
+import MarathonDialog from '@/components/calendar/MarathonDialog.vue'
 import PlanDialog from '@/components/calendar/PlanDialog.vue'
 import ServiceCard from '@/components/calendar/ServiceCard.vue'
 import ServiceDialog from '@/components/calendar/ServiceDialog.vue'
 import OccurrenceCard from '@/components/calendar/OccurrenceCard.vue'
 import { useLanguageStore } from '@/stores/language'
+import { useMarathonsStore, type Marathon } from '@/stores/marathons'
 import {
   useScheduleStore,
   type Occurrence,
@@ -151,11 +170,15 @@ const worker = useWorkerStore()
 const schedule = useScheduleStore()
 const user = useUserStore()
 const { month } = storeToRefs(schedule)
-const { admin, calendar: text, publish } = storeToRefs(useLanguageStore())
+const marathons = useMarathonsStore()
+const { admin, calendar: text, marathon: marathonText, publish } = storeToRefs(useLanguageStore())
 
 const busy = ref(false)
 const error = ref('')
 const selected = ref<string | null>(null)
+
+/** the marathons of the chosen day (no filter hides them: everyone may pray) */
+const dayMarathons = computed(() => (selected.value ? marathons.onDay(selected.value) : []))
 
 /** the services of the chosen day; with a filter on, the ones with teams it lets through */
 const dayServices = computed(() => {
@@ -200,7 +223,7 @@ async function load() {
   if (!worker.calendar) return
   busy.value = true
   await run(async () => {
-    await schedule.loadMonth()
+    await Promise.all([schedule.loadMonth(), marathons.load()])
     // the people for the filter of a minister
     if (schedule.settings.filters.includes('person')) await schedule.loadChoices()
   })
@@ -264,6 +287,15 @@ const editingService = shallowRef<Service | null>(null)
 function editService(service: Service | null) {
   editingService.value = service
   serviceDialog.value = true
+}
+
+/* ---------- the marathons ---------- */
+
+const marathonDialog = ref(false)
+const editingMarathon = shallowRef<Marathon | null>(null)
+function editMarathon(marathon: Marathon | null) {
+  editingMarathon.value = marathon
+  marathonDialog.value = true
 }
 
 const planDialog = ref(false)

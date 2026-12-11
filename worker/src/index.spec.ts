@@ -11,6 +11,7 @@ import { handle, type Env } from './index'
 import { memoryStore as memoryMessages } from './messages'
 import { memoryNews } from './news'
 import { memorySchedule } from './schedule'
+import { d1Marathons, remindMarathons } from './marathons'
 import { remindGatherings } from './scheduleRoutes'
 import type { ServiceBot } from './serviceBot'
 import { sqliteD1 } from './sqliteD1'
@@ -75,6 +76,7 @@ function setup() {
   const clock = { now: Date.now() }
   // the home groups in the tables of D1 (the SQLite of Node)
   const groups = d1Groups(sqliteD1(['0016_user_store.sql', '0018_home_groups.sql']), () => clock.now)
+  const marathons = d1Marathons(sqliteD1(['0020_marathons.sql']))
   const env: Env = {
     TELEGRAM_BOT_TOKEN: 'TOKEN',
     TELEGRAM_CHAT_ID: '@test_channel',
@@ -112,13 +114,14 @@ function setup() {
         pictures,
         news,
         groups,
+        marathons,
         now: () => clock.now
       }
     )
     const answer = (await response.json().catch(() => null)) as Answer
     return { status: response.status, body: answer, headers: response.headers }
   }
-  return { call, fetcher, env, clock, messages, schedule, posts, used, older, news, groups }
+  return { call, fetcher, env, clock, messages, schedule, posts, used, older, news, groups, marathons }
 }
 
 const topic = { title: 'Тема', items: [{ kind: 'verse', text: 'Вірш', ref: 'Від Матвія 1:1' }] }
@@ -3249,5 +3252,138 @@ describe('Firebase ID tokens', async () => {
     expect(isOwner({ uid: 'x', email: 'A@B.c', emailVerified: true }, 'a@b.c')).toBe(true)
     expect(isOwner({ uid: 'Pastor-UID', email: null, emailVerified: false }, 'pastor-uid')).toBe(false)
     expect(isOwner({ uid: 'pastor-uid', email: null, emailVerified: false }, 'pastor-uid')).toBe(true)
+  })
+})
+
+describe('a marathon of prayer', () => {
+  // Monday, 2026-10-12, 09:00 in Kyiv
+  const MONDAY = Date.parse('2026-10-12T06:00:00Z')
+  const marathon = {
+    title: 'Молитовний марафон',
+    day: '2026-10-14',
+    start: '20:00',
+    hours: 24,
+    helpers: 1,
+    note: 'За Україну',
+    responsibleUid: 'leader-uid'
+  }
+
+  async function church() {
+    const context = setup()
+    const { call, clock } = context
+    clock.now = MONDAY
+    for (const user of ['owner', 'pastor', 'musician', 'leader', 'reader']) await call('GET', '/me', user)
+    await call('PUT', '/admin/users/leader-uid', 'owner', { role: 'servant' })
+    await call('PUT', '/admin/users/musician-uid', 'owner', { role: 'servant' })
+    await call('PUT', '/admin/users/pastor-uid', 'owner', { role: 'servant' })
+    return context
+  }
+
+  it('the hours, their roles, and the people of an hour: by the open form, in the app, by phone', async () => {
+    const { call, fetcher, clock, marathons, messages } = await church()
+    expect((await call('POST', '/marathons', 'musician', marathon)).status).toBe(403)
+    const made = (await call('POST', '/marathons', 'owner', marathon)).body.marathon as { id: string }
+    const path = `/marathons/${made.id}`
+
+    // the open form: no sign in, the hours by their times
+    const open = await call('GET', `/public${path}`)
+    expect(open.body.marathon).toMatchObject({ title: 'Молитовний марафон', note: 'За Україну' })
+    expect((open.body.marathon as { labels: string[] }).labels.slice(3, 6)).toEqual([
+      '23:00–00:00',
+      '00:00–01:00',
+      '01:00–02:00'
+    ])
+    const form = { name: 'Ганна Петрівна', phone: '067 123 45 67', first: 3, last: 4 }
+    expect((await call('POST', `/public${path}/signup`, undefined, form)).body).toEqual({ ok: true })
+    // pressed twice: once; a robot fills the field people do not see
+    await call('POST', `/public${path}/signup`, undefined, form)
+    await call('POST', `/public${path}/signup`, undefined, { ...form, phone: '0501112233', website: 'x' })
+    expect((await call('POST', `/public${path}/signup`, undefined, { ...form, phone: '12' })).status).toBe(
+      400
+    )
+
+    // in the app: the reader signs up themself; the organizer writes somebody who called
+    await call('POST', `${path}/people`, 'reader', { phone: '+380501234567', first: 3, last: 3 })
+    await call('POST', `${path}/people`, 'leader', {
+      name: 'Іван',
+      phone: '+380931112233',
+      first: 4,
+      last: 4
+    })
+
+    // the roles of the hour 23:00: the pastor, the helper, the stream
+    expect(
+      (await call('PUT', `${path}/roles`, 'musician', { hour: 3, role: 'pastor', uid: 'pastor-uid' })).status
+    ).toBe(403)
+    await call('PUT', `${path}/roles`, 'leader', { hour: 3, role: 'pastor', place: 0, uid: 'pastor-uid' })
+    await call('PUT', `${path}/roles`, 'leader', { hour: 3, role: 'helper', place: 0, uid: 'musician-uid' })
+    expect(
+      (await call('PUT', `${path}/roles`, 'leader', { hour: 3, role: 'helper', place: 1, uid: 'owner-uid' }))
+        .status
+    ).toBe(400)
+    const told = ((await call('GET', '/messages', 'pastor')).body.messages as { text: string }[])[0]!.text
+    expect(told).toContain('ведучий пастор — Молитовний марафон, 14 жовтня, 23:00–00:00')
+
+    // the organizer sees everyone with their phones; the helper the people of their hour; the reader only themself
+    const seen = async (token: string) =>
+      (
+        (await call('GET', '/marathons', token)).body.marathons as {
+          counts: number[]
+          people: { name: string; phone: string }[]
+          mine: unknown[]
+        }[]
+      )[0]!
+    const organizer = await seen('leader')
+    expect(organizer.counts.slice(2, 6)).toEqual([0, 2, 2, 0])
+    expect(organizer.people.map((item) => item.phone)).toEqual([
+      '+380671234567',
+      '+380501234567',
+      '+380931112233'
+    ])
+    expect((await seen('musician')).people.map((item) => item.name)).toEqual(['Ганна Петрівна', 'Читач'])
+    const reader = await seen('reader')
+    expect(reader.people).toEqual([])
+    expect(reader.mine).toHaveLength(1)
+
+    // the helper cannot: the responsible person is told
+    await call('POST', `${path}/decline`, 'musician', { hour: 3, role: 'helper', place: 0 })
+    expect(
+      ((await call('GET', '/messages', 'leader')).body.messages as { text: string }[]).map((m) => m.text)
+    ).toContainEqual(expect.stringContaining('не може: помічник'))
+    await call('PUT', `${path}/roles`, 'leader', { hour: 3, role: 'helper', place: 0, uid: 'musician-uid' })
+
+    // half an hour before 23:00: the helper gets the people with their phones
+    clock.now = Date.parse('2026-10-14T19:30:00Z')
+    await remindMarathons({
+      store: marathons,
+      messages,
+      bot: { send: vi.fn(), broadcast: vi.fn() } as unknown as ServiceBot,
+      servants: [],
+      now: clock.now
+    })
+    const helper = ((await call('GET', '/messages', 'musician')).body.messages as { text: string }[]).map(
+      (m) => m.text
+    )
+    expect(helper).toContainEqual(expect.stringContaining('Створіть групу у Viber'))
+    expect(helper.find((m) => m.includes('Viber'))).toContain('1. Ганна Петрівна — +380671234567')
+
+    // the stream of the hour: its pastor puts the link in the channel
+    fetcher.mockClear()
+    expect(
+      (await call('POST', `${path}/stream`, 'reader', { hour: 3, url: 'https://youtu.be/live1' })).status
+    ).toBe(403)
+    const stream = await call('POST', `${path}/stream`, 'pastor', { hour: 3, url: 'https://youtu.be/live1' })
+    expect(stream.body.stream).toMatchObject({ url: 'https://youtu.be/live1' })
+    const sent = JSON.parse(fetcher.mock.calls.at(-1)![1]!.body as string) as {
+      chat_id: string
+      text: string
+    }
+    expect(sent.chat_id).toBe('@test_channel')
+    expect(sent.text).toContain('молитву веде pastor@example.com')
+    expect(sent.text).toContain('https://youtu.be/live1')
+
+    // over: the form is closed
+    clock.now = Date.parse('2026-10-15T18:00:00Z')
+    expect((await call('GET', `/public${path}`)).status).toBe(404)
   })
 })

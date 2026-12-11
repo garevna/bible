@@ -61,6 +61,7 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import { useLanguageStore } from '@/stores/language'
+import { useMarathonsStore } from '@/stores/marathons'
 import { monthGrid, useScheduleStore } from '@/stores/schedule'
 import { useUserStore } from '@/stores/user'
 
@@ -69,6 +70,7 @@ const selected = defineModel<string | null>('selected', { default: null })
 const month = defineModel<string>('month', { required: true })
 
 const schedule = useScheduleStore()
+const marathons = useMarathonsStore()
 const user = useUserStore()
 const { calendar: text } = storeToRefs(useLanguageStore())
 
@@ -102,7 +104,8 @@ function shift(by: number) {
 /** the events of the day, and its services without teams yet */
 const countOf = (day: string) =>
   (schedule.byDay.get(day)?.length ?? 0) +
-  schedule.servicesOf(day).filter((item) => !item.teams.length).length
+  schedule.servicesOf(day).filter((item) => !item.teams.length).length +
+  marathons.onDay(day).length
 
 const legend = computed(() => [
   { state: 'ready', title: text.value.legendReady },
