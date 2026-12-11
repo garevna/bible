@@ -144,8 +144,8 @@ test('an administrator gives the status asked for in one click', async ({ page }
   const row = page.locator('.users-table tbody tr', { hasText: 'Новенька' })
   await expect(row).toContainText('Просить статус служителя')
   await row.click()
-  await expect(page.locator('.details-row')).toContainText('«Музичне служіння»')
-  await page.locator('.details-row').getByRole('button', { name: 'Надати статус служителя' }).click()
+  await expect(page.locator('.user-details')).toContainText('«Музичне служіння»')
+  await page.locator('.user-details').getByRole('button', { name: 'Надати статус служителя' }).click()
   await expect
     .poll(() => requests.find((request) => request.path === '/admin/users/new-uid'))
     .toMatchObject({ method: 'PUT', body: { role: 'servant' } })

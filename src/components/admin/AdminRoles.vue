@@ -3,146 +3,146 @@
     <h2 class="admin-title">{{ text.sectionRoles }}</h2>
     <p class="hint">{{ text.rolesHint }}</p>
 
-    <!-- each status opens its rights; four are built in, a supervisor adds and removes the others -->
-    <v-expansion-panels v-model="opened" variant="accordion" class="mb-4">
-      <v-expansion-panel
-        v-for="role of draft"
-        :key="role.id"
-        :value="role.id"
-        elevation="0"
-        class="role-panel"
-      >
-        <v-expansion-panel-title>
-          <span class="flex-grow-1 font-weight-bold">{{ role.name }}</span>
+    <!-- one status opened in the place of the list: its name and its rights -->
+    <div v-if="role" class="mb-4">
+      <DetailHeader :title="role.name" @back="opened = null">
+        <template #actions>
           <ConfirmButton
             v-if="mighty && role.id.startsWith('status-')"
             icon="$unlink"
             :text="`${text.removeStatus}: ${role.name}`"
-            class="mr-2"
             @confirm="remove(role)"
           />
-        </v-expansion-panel-title>
+        </template>
+      </DetailHeader>
+      <!-- the reader and the supervisor: their rights are fixed, their names are not -->
+      <v-text-field v-model="role.name" :label="text.roleName" density="compact" class="mb-2" />
+      <p v-if="role.id === READER" class="hint">{{ text.readerFixed }}</p>
+      <p v-else-if="role.id === SUPERVISOR" class="hint">{{ text.supervisorFixed }}</p>
+      <template v-else>
+        <v-switch
+          v-model="role.approvePosts"
+          inset
+          :label="text.rightApprovePosts"
+          color="secondary"
+          density="compact"
+          hide-details
+        />
+        <!-- a pastor: the materials of the services that need an approval go to them -->
+        <v-switch
+          v-model="role.approveMaterials"
+          inset
+          :label="text.rightApproveMaterials"
+          color="secondary"
+          density="compact"
+          hide-details
+        />
+        <v-switch
+          v-model="role.publish"
+          inset
+          :label="text.rightPublish"
+          color="secondary"
+          density="compact"
+          hide-details
+        />
+        <v-switch
+          v-model="role.send"
+          inset
+          :label="text.rightSend"
+          color="secondary"
+          density="compact"
+          hide-details
+        />
 
-        <v-expansion-panel-text>
-          <!-- the reader and the supervisor: their rights are fixed, their names are not -->
-          <v-text-field v-model="role.name" :label="text.roleName" density="compact" class="mb-2" />
-          <p v-if="role.id === READER" class="hint">{{ text.readerFixed }}</p>
-          <p v-else-if="role.id === SUPERVISOR" class="hint">{{ text.supervisorFixed }}</p>
-          <template v-else>
-            <v-switch
-              v-model="role.approvePosts"
-              inset
-              :label="text.rightApprovePosts"
-              color="secondary"
-              density="compact"
-              hide-details
-            />
-            <!-- a pastor: the materials of the services that need an approval go to them -->
-            <v-switch
-              v-model="role.approveMaterials"
-              inset
-              :label="text.rightApproveMaterials"
-              color="secondary"
-              density="compact"
-              hide-details
-            />
-            <v-switch
-              v-model="role.publish"
-              inset
-              :label="text.rightPublish"
-              color="secondary"
-              density="compact"
-              hide-details
-            />
-            <v-switch
-              v-model="role.send"
-              inset
-              :label="text.rightSend"
-              color="secondary"
-              density="compact"
-              hide-details
-            />
-
-            <div v-if="role.send" class="ml-4 mb-2">
-              <p class="label">{{ text.rightSendToRoles }}</p>
-              <div class="d-flex flex-wrap">
-                <v-checkbox
-                  v-for="target of targets"
-                  :key="target.id"
-                  v-model="role.sendToRoles"
-                  :value="target.id"
-                  :label="target.name"
-                  color="secondary"
-                  density="compact"
-                  hide-details
-                  class="mr-4"
-                />
-              </div>
-              <v-checkbox
-                v-model="role.sendToPeople"
-                :label="text.rightSendToPeople"
-                color="secondary"
-                density="compact"
-                hide-details
-              />
-              <v-text-field
-                v-model.number="role.messageDays"
-                :label="text.rightMessageDays"
-                type="number"
-                min="1"
-                max="30"
-                density="compact"
-                class="days mt-2"
-              />
-            </div>
-            <v-switch
-              v-model="role.approve"
-              inset
-              :label="text.rightApprove"
-              color="secondary"
-              density="compact"
-              hide-details
-            />
-
-            <!-- the ministries whose events its people invite to -->
-            <p class="label mt-2">{{ text.rightInvite }}</p>
+        <div v-if="role.send" class="ml-4 mb-2">
+          <p class="label">{{ text.rightSendToRoles }}</p>
+          <div class="d-flex flex-wrap">
             <v-checkbox
-              :model-value="role.invite.includes(ANY_MINISTRY)"
-              :label="text.inviteAny"
+              v-for="target of targets"
+              :key="target.id"
+              v-model="role.sendToRoles"
+              :value="target.id"
+              :label="target.name"
               color="secondary"
               density="compact"
               hide-details
-              @update:model-value="(any: boolean | null) => (role.invite = any ? [ANY_MINISTRY] : [])"
+              class="mr-4"
             />
-            <div v-if="!role.invite.includes(ANY_MINISTRY)" class="d-flex flex-wrap ga-x-4 ml-6">
-              <v-checkbox
-                v-for="ministry of ministries"
-                :key="ministry"
-                v-model="role.invite"
-                :value="ministry"
-                :label="ministry"
-                color="secondary"
-                density="compact"
-                hide-details
-                class="flex-grow-0"
-              />
-            </div>
+          </div>
+          <v-checkbox
+            v-model="role.sendToPeople"
+            :label="text.rightSendToPeople"
+            color="secondary"
+            density="compact"
+            hide-details
+          />
+          <v-text-field
+            v-model.number="role.messageDays"
+            :label="text.rightMessageDays"
+            type="number"
+            min="1"
+            max="30"
+            density="compact"
+            class="days mt-2"
+          />
+        </div>
+        <v-switch
+          v-model="role.approve"
+          inset
+          :label="text.rightApprove"
+          color="secondary"
+          density="compact"
+          hide-details
+        />
 
-            <p class="label mt-2">{{ text.rightManage }}</p>
-            <v-checkbox
-              v-for="item of manageItems"
-              :key="item.value"
-              v-model="role.manage"
-              :value="item.value"
-              :label="item.title"
-              color="secondary"
-              density="compact"
-              hide-details
-            />
-          </template>
-        </v-expansion-panel-text>
-      </v-expansion-panel>
-    </v-expansion-panels>
+        <!-- the ministries whose events its people invite to -->
+        <p class="label mt-2">{{ text.rightInvite }}</p>
+        <v-checkbox
+          :model-value="role.invite.includes(ANY_MINISTRY)"
+          :label="text.inviteAny"
+          color="secondary"
+          density="compact"
+          hide-details
+          @update:model-value="(any: boolean | null) => (role!.invite = any ? [ANY_MINISTRY] : [])"
+        />
+        <div v-if="!role.invite.includes(ANY_MINISTRY)" class="d-flex flex-wrap ga-x-4 ml-6">
+          <v-checkbox
+            v-for="ministry of ministries"
+            :key="ministry"
+            v-model="role.invite"
+            :value="ministry"
+            :label="ministry"
+            color="secondary"
+            density="compact"
+            hide-details
+            class="flex-grow-0"
+          />
+        </div>
+
+        <p class="label mt-2">{{ text.rightManage }}</p>
+        <v-checkbox
+          v-for="item of manageItems"
+          :key="item.value"
+          v-model="role.manage"
+          :value="item.value"
+          :label="item.title"
+          color="secondary"
+          density="compact"
+          hide-details
+        />
+      </template>
+    </div>
+
+    <!-- the statuses: four are built in, a supervisor adds and removes the others -->
+    <ul v-else class="plain-list mb-4">
+      <li v-for="item of draft" :key="item.id">
+        <button type="button" class="plain-row" @click="opened = item.id">
+          <span>{{ item.name }}</span>
+          <v-spacer />
+          <v-icon icon="mdi-chevron-right" size="small" class="plain-row__arrow" />
+        </button>
+      </li>
+    </ul>
 
     <div class="d-flex flex-wrap align-center ga-2">
       <v-btn
@@ -176,6 +176,7 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import ConfirmButton from '@/components/ConfirmButton.vue'
+import DetailHeader from '@/components/DetailHeader.vue'
 import { useLanguageStore } from '@/stores/language'
 import {
   ANY_MINISTRY,
@@ -208,7 +209,9 @@ const copy = (list: RoleDef[]) =>
 const draft = ref<RoleDef[]>(copy(roles.value))
 watch(roles, (value) => (draft.value = copy(value)))
 
+/** the status open now; none: the list */
 const opened = ref<string | null>(null)
+const role = computed(() => draft.value.find((item) => item.id === opened.value) ?? null)
 
 /** only a supervisor (or an owner) adds or removes a status */
 const mighty = computed(() => worker.role === 'owner' || worker.role === SUPERVISOR)
@@ -233,6 +236,7 @@ function add() {
 }
 
 function remove(role: RoleDef) {
+  opened.value = null
   draft.value = draft.value
     .filter((item) => item.id !== role.id)
     .map((item) => ({ ...item, sendToRoles: item.sendToRoles.filter((id) => id !== role.id) }))
@@ -270,12 +274,6 @@ async function save() {
 </script>
 
 <style scoped>
-.role-panel {
-  border: solid 1px var(--app-border);
-  margin-bottom: 4px;
-  border-radius: var(--app-radius) !important;
-}
-
 .label {
   color: var(--app-text-muted);
   font-size: 14px;

@@ -1,231 +1,224 @@
 <template>
   <section>
     <h2 class="admin-title">{{ text.sectionUsers }}</h2>
-    <p class="hint">{{ text.usersHint }}</p>
-    <p class="hint">{{ text.rowHint }}</p>
-
-    <!-- the filters: words, a role, a ministry, the readers -->
-    <div class="filters">
-      <v-text-field
-        v-model="query"
-        :placeholder="text.search"
-        prepend-inner-icon="$search"
-        density="compact"
-        clearable
-        hide-details
-        class="filter filter--search"
-      />
-      <v-select
-        v-model="roleFilter"
-        :items="roleItems"
-        :label="text.filterRole"
-        density="compact"
-        clearable
-        hide-details
-        class="filter"
-      />
-      <v-select
-        v-model="ministryFilter"
-        :items="ministries"
-        :label="text.filterMinistry"
-        density="compact"
-        clearable
-        hide-details
-        class="filter"
-      />
-      <v-switch
-        v-model="readers"
-        inset
-        :label="text.showReaders"
-        color="secondary"
-        density="compact"
-        hide-details
-        class="flex-grow-0"
-      />
-    </div>
-
-    <!-- a row opens its details (and their changes) by a click; a phone shows the name only -->
-    <v-data-table
-      v-model:expanded="expanded"
-      :headers="headers"
-      :items="shown"
-      :loading="busy"
-      :no-data-text="text.noUsers"
-      :items-per-page="25"
-      :items-per-page-text="text.perPage"
-      item-value="uid"
-      density="comfortable"
-      hover
-      class="users-table"
-      @click:row="
-        (_event: unknown, row: { internalItem: unknown; toggleExpand: (item: unknown) => void }) =>
-          row.toggleExpand(row.internalItem)
-      "
-    >
-      <template #[`item.name`]="{ item }">
-        <div class="d-flex align-center ga-2">
-          <!-- a minister: the mobile number given and Telegram linked, or what is missing -->
-          <v-tooltip v-if="!isReader(item)" :text="readiness(item)" location="top">
-            <template #activator="{ props: tooltip }">
-              <v-icon
-                v-bind="tooltip"
-                :icon="ready(item) ? 'mdi-account-check' : 'mdi-account-alert'"
-                :color="ready(item) ? 'primary' : 'error'"
-                :aria-label="readiness(item)"
-                class="readiness"
-              />
-            </template>
-          </v-tooltip>
-          <div>
-            <div class="user-name">
-              {{ nameOf(item) }}
-              <v-chip v-if="item.uid === user.uid" size="x-small" variant="tonal" class="ml-1">{{
-                text.you
-              }}</v-chip>
-            </div>
-            <div v-if="item.email && item.name" class="user-email">{{ item.email }}</div>
-            <v-chip
-              v-if="item.statusRequest"
-              size="x-small"
-              color="calendar-orange"
-              variant="tonal"
-              class="mt-1"
-            >
-              <v-icon icon="mdi-account-arrow-up-outline" size="x-small" start />{{ text.asksStatus }}
-            </v-chip>
-          </div>
+    <!-- one person opened in the place of the table: the details and their changes; the arrow goes back -->
+    <template v-if="current">
+      <DetailHeader :title="nameOf(current)" @back="openUid = null" />
+      <div v-for="item of [current]" :key="item.uid" class="details user-details">
+        <div class="d-flex flex-wrap ga-5 align-center">
+          <!-- saved by the icon at its end, once it is changed -->
+          <v-text-field
+            :model-value="names[item.uid] ?? item.name ?? ''"
+            :label="text.userName"
+            :hint="item.nameSet ? text.nameSetHint : text.nameAccountHint"
+            persistent-hint
+            :disabled="saving === item.uid"
+            :append-inner-icon="
+              (names[item.uid] ?? item.name ?? '') !== (item.name ?? '')
+                ? 'mdi-content-save-outline'
+                : undefined
+            "
+            density="compact"
+            class="field mt-4"
+            @update:model-value="(value: string) => (names[item.uid] = value)"
+            @click:append-inner="saveName(item)"
+            @keydown.enter="saveName(item)"
+          />
         </div>
-      </template>
-      <template #[`item.role`]="{ item }">
-        <v-chip size="small" variant="tonal" :color="isReader(item) ? undefined : 'secondary'">
-          {{ roleName(item.role) }}
-        </v-chip>
-      </template>
-      <template #[`item.lastSeen`]="{ item }">
-        <span class="nowrap">{{ day(item.lastSeen) }}</span>
-      </template>
 
-      <!-- the details, and their changes -->
-      <template #expanded-row="{ columns, item }">
-        <tr class="details-row">
-          <td :colspan="columns.length">
-            <div class="details">
-              <div class="d-flex flex-wrap ga-5 align-center">
-                <!-- saved by the icon at its end, once it is changed -->
-                <v-text-field
-                  :model-value="names[item.uid] ?? item.name ?? ''"
-                  :label="text.userName"
-                  :hint="item.nameSet ? text.nameSetHint : text.nameAccountHint"
-                  persistent-hint
-                  :disabled="saving === item.uid"
-                  :append-inner-icon="
-                    (names[item.uid] ?? item.name ?? '') !== (item.name ?? '')
-                      ? 'mdi-content-save-outline'
-                      : undefined
-                  "
-                  density="compact"
-                  class="field mt-4"
-                  @update:model-value="(value: string) => (names[item.uid] = value)"
-                  @click:append-inner="saveName(item)"
-                  @keydown.enter="saveName(item)"
+        <div class="info">
+          <span v-if="item.email">
+            <v-icon icon="mdi-email-outline" size="x-small" /> {{ item.email }}
+            <span v-if="!item.emailVerified" class="unverified">· {{ text.unverified }}</span>
+          </span>
+          <span>{{ format(text.lastSeen, { name: day(item.lastSeen) }) }}</span>
+          <span v-if="item.updatedBy">{{ format(text.changedBy, { name: item.updatedBy }) }}</span>
+          <span>
+            <v-icon icon="mdi-send-outline" size="x-small" />
+            {{ item.telegramChatId ? text.telegramLinked : text.telegramNotLinked }}
+          </span>
+        </div>
+
+        <!-- a reader asks for the status of a servant: given or declined in one click -->
+        <div v-if="item.statusRequest" class="d-flex flex-wrap ga-2 align-center request">
+          <span class="flex-grow-1">
+            {{ text.asksStatus
+            }}<template v-if="item.statusRequest.note">: «{{ item.statusRequest.note }}»</template>
+          </span>
+          <v-btn
+            variant="flat"
+            color="primary"
+            size="small"
+            class="text-none"
+            :loading="saving === item.uid"
+            @click="change(item, { role: 'servant' })"
+          >
+            {{ text.grantServant }}
+          </v-btn>
+          <v-btn
+            variant="tonal"
+            color="delete"
+            size="small"
+            class="text-none"
+            :disabled="saving === item.uid"
+            @click="change(item, { role: READER })"
+          >
+            {{ text.declineRequest }}
+          </v-btn>
+        </div>
+
+        <div class="d-flex flex-wrap ga-2 align-center">
+          <v-select
+            :model-value="item.role"
+            :items="roleItems"
+            :label="text.roleColumn"
+            :disabled="item.uid === user.uid || saving === item.uid || (item.role === SUPERVISOR && !mighty)"
+            :loading="saving === item.uid"
+            density="compact"
+            hide-details
+            class="field"
+            @update:model-value="change(item, { role: $event })"
+          />
+        </div>
+
+        <!-- the ministries of the person -->
+        <TransferList
+          :model-value="ministriesOf(item)"
+          :items="ministries.map((ministry) => ({ value: ministry, title: ministry }))"
+          :right-label="text.sectionMinistries"
+          :disabled="saving === item.uid"
+          class="mt-2"
+          @update:model-value="(chosen: string[]) => change(item, { ministries: chosen })"
+        />
+
+        <!-- the roles in the ministries: given in the ministries -->
+        <div v-if="rolesOf(item).length" class="info">
+          <span>{{ text.ministryRoles }}: {{ rolesOf(item).join(', ') }}</span>
+        </div>
+
+        <div class="d-flex flex-wrap ga-2 align-center">
+          <v-btn
+            variant="text"
+            color="secondary"
+            class="text-none"
+            prepend-icon="mdi-cellphone-cog"
+            @click="phoneOf = item"
+          >
+            {{ item.phone ?? header.myPhone }}
+          </v-btn>
+          <v-spacer />
+          <ConfirmButton
+            v-if="item.uid !== user.uid"
+            icon="mdi-account-remove-outline"
+            :text="`${text.remove}: ${text.removeHint}`"
+            @confirm="remove(item)"
+          />
+        </div>
+      </div>
+    </template>
+
+    <template v-else>
+      <p class="hint">{{ text.usersHint }}</p>
+      <p class="hint">{{ text.rowHint }}</p>
+
+      <!-- the filters: words, a role, a ministry, the readers -->
+      <div class="filters">
+        <v-text-field
+          v-model="query"
+          :placeholder="text.search"
+          prepend-inner-icon="$search"
+          density="compact"
+          clearable
+          hide-details
+          class="filter filter--search"
+        />
+        <v-select
+          v-model="roleFilter"
+          :items="roleItems"
+          :label="text.filterRole"
+          density="compact"
+          clearable
+          hide-details
+          class="filter"
+        />
+        <v-select
+          v-model="ministryFilter"
+          :items="ministries"
+          :label="text.filterMinistry"
+          density="compact"
+          clearable
+          hide-details
+          class="filter"
+        />
+        <v-switch
+          v-model="readers"
+          inset
+          :label="text.showReaders"
+          color="secondary"
+          density="compact"
+          hide-details
+          class="flex-grow-0"
+        />
+      </div>
+
+      <!-- a row opens the person in the place of the table; a phone shows the name only -->
+      <v-data-table
+        :headers="headers"
+        :items="shown"
+        :loading="busy"
+        :no-data-text="text.noUsers"
+        :items-per-page="25"
+        :items-per-page-text="text.perPage"
+        item-value="uid"
+        density="comfortable"
+        hover
+        class="users-table"
+        @click:row="(_event: unknown, row: { item: UserView }) => (openUid = row.item.uid)"
+      >
+        <template #[`item.name`]="{ item }">
+          <div class="d-flex align-center ga-2">
+            <!-- a minister: the mobile number given and Telegram linked, or what is missing -->
+            <v-tooltip v-if="!isReader(item)" :text="readiness(item)" location="top">
+              <template #activator="{ props: tooltip }">
+                <v-icon
+                  v-bind="tooltip"
+                  :icon="ready(item) ? 'mdi-account-check' : 'mdi-account-alert'"
+                  :color="ready(item) ? 'primary' : 'error'"
+                  :aria-label="readiness(item)"
+                  class="readiness"
                 />
+              </template>
+            </v-tooltip>
+            <div>
+              <div class="user-name">
+                {{ nameOf(item) }}
+                <v-chip v-if="item.uid === user.uid" size="x-small" variant="tonal" class="ml-1">{{
+                  text.you
+                }}</v-chip>
               </div>
-
-              <div class="info">
-                <span v-if="item.email">
-                  <v-icon icon="mdi-email-outline" size="x-small" /> {{ item.email }}
-                  <span v-if="!item.emailVerified" class="unverified">· {{ text.unverified }}</span>
-                </span>
-                <span>{{ format(text.lastSeen, { name: day(item.lastSeen) }) }}</span>
-                <span v-if="item.updatedBy">{{ format(text.changedBy, { name: item.updatedBy }) }}</span>
-                <span>
-                  <v-icon icon="mdi-send-outline" size="x-small" />
-                  {{ item.telegramChatId ? text.telegramLinked : text.telegramNotLinked }}
-                </span>
-              </div>
-
-              <!-- a reader asks for the status of a servant: given or declined in one click -->
-              <div v-if="item.statusRequest" class="d-flex flex-wrap ga-2 align-center request">
-                <span class="flex-grow-1">
-                  {{ text.asksStatus
-                  }}<template v-if="item.statusRequest.note">: «{{ item.statusRequest.note }}»</template>
-                </span>
-                <v-btn
-                  variant="flat"
-                  color="primary"
-                  size="small"
-                  class="text-none"
-                  :loading="saving === item.uid"
-                  @click="change(item, { role: 'servant' })"
-                >
-                  {{ text.grantServant }}
-                </v-btn>
-                <v-btn
-                  variant="tonal"
-                  color="delete"
-                  size="small"
-                  class="text-none"
-                  :disabled="saving === item.uid"
-                  @click="change(item, { role: READER })"
-                >
-                  {{ text.declineRequest }}
-                </v-btn>
-              </div>
-
-              <div class="d-flex flex-wrap ga-2 align-center">
-                <v-select
-                  :model-value="item.role"
-                  :items="roleItems"
-                  :label="text.roleColumn"
-                  :disabled="
-                    item.uid === user.uid || saving === item.uid || (item.role === SUPERVISOR && !mighty)
-                  "
-                  :loading="saving === item.uid"
-                  density="compact"
-                  hide-details
-                  class="field"
-                  @update:model-value="change(item, { role: $event })"
-                />
-              </div>
-
-              <!-- the ministries of the person -->
-              <TransferList
-                :model-value="ministriesOf(item)"
-                :items="ministries.map((ministry) => ({ value: ministry, title: ministry }))"
-                :right-label="text.sectionMinistries"
-                :disabled="saving === item.uid"
-                class="mt-2"
-                @update:model-value="(chosen: string[]) => change(item, { ministries: chosen })"
-              />
-
-              <!-- the roles in the ministries: given in the ministries -->
-              <div v-if="rolesOf(item).length" class="info">
-                <span>{{ text.ministryRoles }}: {{ rolesOf(item).join(', ') }}</span>
-              </div>
-
-              <div class="d-flex flex-wrap ga-2 align-center">
-                <v-btn
-                  variant="text"
-                  color="secondary"
-                  class="text-none"
-                  prepend-icon="mdi-cellphone-cog"
-                  @click="phoneOf = item"
-                >
-                  {{ item.phone ?? header.myPhone }}
-                </v-btn>
-                <v-spacer />
-                <ConfirmButton
-                  v-if="item.uid !== user.uid"
-                  icon="mdi-account-remove-outline"
-                  :text="`${text.remove}: ${text.removeHint}`"
-                  @confirm="remove(item)"
-                />
-              </div>
+              <div v-if="item.email && item.name" class="user-email">{{ item.email }}</div>
+              <v-chip
+                v-if="item.statusRequest"
+                size="x-small"
+                color="calendar-orange"
+                variant="tonal"
+                class="mt-1"
+              >
+                <v-icon icon="mdi-account-arrow-up-outline" size="x-small" start />{{ text.asksStatus }}
+              </v-chip>
             </div>
-          </td>
-        </tr>
-      </template>
-    </v-data-table>
+          </div>
+        </template>
+        <template #[`item.role`]="{ item }">
+          <v-chip size="small" variant="tonal" :color="isReader(item) ? undefined : 'secondary'">
+            {{ roleName(item.role) }}
+          </v-chip>
+        </template>
+        <template #[`item.lastSeen`]="{ item }">
+          <span class="nowrap">{{ day(item.lastSeen) }}</span>
+        </template>
+      </v-data-table>
+    </template>
 
     <PhoneDialog
       :model-value="Boolean(phoneOf)"
@@ -243,6 +236,7 @@ import { storeToRefs } from 'pinia'
 import { useDisplay } from 'vuetify'
 
 import ConfirmButton from '@/components/ConfirmButton.vue'
+import DetailHeader from '@/components/DetailHeader.vue'
 import TransferList from '@/components/TransferList.vue'
 import PhoneDialog from '@/components/PhoneDialog.vue'
 import { useLanguageStore } from '@/stores/language'
@@ -277,7 +271,9 @@ const query = ref('')
 const roleFilter = ref<string | null>(null)
 const ministryFilter = ref<string | null>(null)
 const readers = ref(false)
-const expanded = ref<string[]>([])
+/** the person open now; none: the table */
+const openUid = ref<string | null>(null)
+const current = computed(() => users.value.find((item) => item.uid === openUid.value) ?? null)
 const busy = ref(false)
 const saving = ref<string | null>(null)
 /** the names being written, by user */
@@ -388,6 +384,7 @@ async function saveName(item: UserView) {
 const remove = (item: UserView) =>
   run(async () => {
     await worker.removeUser(item.uid)
+    openUid.value = null
     users.value = users.value.filter((entry) => entry.uid !== item.uid)
   })
 
@@ -413,7 +410,7 @@ defineExpose({ load })
   max-width: 360px;
 }
 
-.users-table :deep(tbody tr:not(.details-row)) {
+.users-table :deep(tbody tr) {
   cursor: pointer;
 }
 
@@ -440,15 +437,10 @@ defineExpose({ load })
   white-space: nowrap;
 }
 
-.details-row {
-  background: var(--app-light-blue);
-}
-
 .details {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 12px 4px;
 }
 
 .info {

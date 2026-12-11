@@ -57,46 +57,47 @@
     <h2 class="admin-title">{{ text.eventTypes }}</h2>
     <p class="hint">{{ text.eventTypesHint }}</p>
 
-    <v-expansion-panels v-model="opened" variant="accordion" class="mb-4">
-      <v-expansion-panel
-        v-for="type of draft"
-        :key="type.id"
-        :value="type.id"
-        elevation="0"
-        class="type-panel"
-      >
-        <v-expansion-panel-title>
-          <span class="flex-grow-1 font-weight-bold">{{ type.name || text.newEventType }}</span>
-          <span class="text-medium-emphasis text-body-2 mr-4">{{ rolesLabel(type) }}</span>
-          <ConfirmButton icon="$unlink" :text="text.removeEventType" class="mr-2" @confirm="remove(type)" />
-        </v-expansion-panel-title>
+    <!-- one type opened in the place of the list: its name, its ministry, its roles -->
+    <div v-if="type" class="type-details mb-4">
+      <DetailHeader :title="type.name || text.newEventType" @back="opened = null">
+        <template #actions>
+          <ConfirmButton icon="$unlink" :text="text.removeEventType" @confirm="remove(type)" />
+        </template>
+      </DetailHeader>
+      <div class="d-flex flex-wrap ga-2">
+        <v-text-field v-model="type.name" :label="text.typeName" density="compact" class="field" />
+        <v-select
+          v-model="type.ministry"
+          :items="ministries"
+          :label="text.typeMinistry"
+          density="compact"
+          clearable
+          class="field"
+        />
+      </div>
+      <v-radio-group v-model="type.roles" density="compact" hide-details class="mb-2">
+        <v-radio value="none" :label="text.rolesNone" color="secondary" />
+        <v-radio value="fixed" :label="text.rolesFixed" color="secondary" />
+        <v-radio value="dynamic" :label="text.rolesDynamic" color="secondary" />
+      </v-radio-group>
+      <template v-if="type.roles !== 'none'">
+        <SlotsEditor v-model="type.slots" />
+        <p v-if="type.roles === 'fixed' && !type.slots.length" class="text-warning text-body-2">
+          {{ text.noSlots }}
+        </p>
+      </template>
+    </div>
 
-        <v-expansion-panel-text>
-          <div class="d-flex flex-wrap ga-2">
-            <v-text-field v-model="type.name" :label="text.typeName" density="compact" class="field" />
-            <v-select
-              v-model="type.ministry"
-              :items="ministries"
-              :label="text.typeMinistry"
-              density="compact"
-              clearable
-              class="field"
-            />
-          </div>
-          <v-radio-group v-model="type.roles" density="compact" hide-details class="mb-2">
-            <v-radio value="none" :label="text.rolesNone" color="secondary" />
-            <v-radio value="fixed" :label="text.rolesFixed" color="secondary" />
-            <v-radio value="dynamic" :label="text.rolesDynamic" color="secondary" />
-          </v-radio-group>
-          <template v-if="type.roles !== 'none'">
-            <SlotsEditor v-model="type.slots" />
-            <p v-if="type.roles === 'fixed' && !type.slots.length" class="text-warning text-body-2">
-              {{ text.noSlots }}
-            </p>
-          </template>
-        </v-expansion-panel-text>
-      </v-expansion-panel>
-    </v-expansion-panels>
+    <ul v-else class="plain-list mb-4">
+      <li v-for="item of draft" :key="item.id">
+        <button type="button" class="plain-row" @click="opened = item.id">
+          <span>{{ item.name || text.newEventType }}</span>
+          <span class="plain-row__note">{{ rolesLabel(item) }}</span>
+          <v-spacer />
+          <v-icon icon="mdi-chevron-right" size="small" class="plain-row__arrow" />
+        </button>
+      </li>
+    </ul>
 
     <div class="d-flex flex-wrap align-center ga-2">
       <v-btn variant="tonal" color="buttons" class="text-none" prepend-icon="mdi-calendar-plus" @click="add">
@@ -123,6 +124,7 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import ConfirmButton from '@/components/ConfirmButton.vue'
+import DetailHeader from '@/components/DetailHeader.vue'
 import SlotsEditor from '@/components/calendar/SlotsEditor.vue'
 import { useLanguageStore } from '@/stores/language'
 import { FILTERS, type CalendarSettings, type EventType, type Filter } from '@/stores/schedule'
@@ -179,7 +181,9 @@ const copy = (list: EventType[]) =>
 const draft = ref<EventType[]>(copy(eventTypes.value))
 watch(eventTypes, (value) => (draft.value = copy(value)))
 
+/** the type open now; none: the list */
 const opened = ref<string | null>(null)
+const type = computed(() => draft.value.find((item) => item.id === opened.value) ?? null)
 const dirty = computed(() => JSON.stringify(draft.value) !== JSON.stringify(eventTypes.value))
 // every type has a name and its roles have names; a type of fixed roles has some
 const valid = computed(() =>
@@ -204,7 +208,10 @@ function add() {
   opened.value = id
 }
 
-const remove = (type: EventType) => (draft.value = draft.value.filter((item) => item.id !== type.id))
+function remove(type: EventType) {
+  opened.value = null
+  draft.value = draft.value.filter((item) => item.id !== type.id)
+}
 
 async function saveTypes() {
   busy.value = true
@@ -234,12 +241,6 @@ async function saveTypes() {
 </script>
 
 <style scoped>
-.type-panel {
-  border: solid 1px var(--app-border);
-  margin-bottom: 4px;
-  border-radius: var(--app-radius) !important;
-}
-
 .days {
   flex: 0 1 280px;
 }

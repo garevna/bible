@@ -1,188 +1,183 @@
 <template>
   <section>
     <h2 class="admin-title">{{ text.sectionMinistries }}</h2>
-    <p class="hint">{{ text.ministriesTableHint }}</p>
+    <!-- one ministry opened in the place of the table: its roles and their people, its events; the arrow goes back -->
+    <template v-if="current">
+      <DetailHeader :title="current.name" @back="openName = null" />
+      <div v-for="item of [current]" :key="item.name" class="details ministry-details">
+        <!-- the name: changed in place, saved by the icon at its end (the events and the people keep up) -->
+        <v-text-field
+          :model-value="names[item.name] ?? item.name"
+          :label="text.itemName"
+          :disabled="saving"
+          :append-inner-icon="renamed(item.name) ? 'mdi-content-save-outline' : undefined"
+          density="compact"
+          hide-details
+          class="leaders"
+          @update:model-value="(value: string) => (names[item.name] = value)"
+          @click:append-inner="rename(item.name)"
+          @keydown.enter="rename(item.name)"
+        />
+        <!-- the leaders and their deputies: chosen here, in two fields -->
+        <TransferList
+          :model-value="peopleOf(item.name, 'lead')"
+          :items="personItems"
+          :right-label="text.leaders"
+          :disabled="saving"
+          class="mb-2"
+          @update:model-value="(uids: string[]) => setPeople(item.name, 'lead', uids)"
+        />
+        <TransferList
+          :model-value="peopleOf(item.name, 'deputy')"
+          :items="personItems"
+          :right-label="text.deputies"
+          :disabled="saving"
+          class="mb-2"
+          @update:model-value="(uids: string[]) => setPeople(item.name, 'deputy', uids)"
+        />
+        <!-- the other roles inside the ministry -->
+        <MinistryRolesEditor
+          :roles="(roles?.[item.name] ?? []).filter((role) => !role.lead && !role.deputy)"
+          :others="(roles?.[item.name] ?? []).filter((role) => role.lead || role.deputy)"
+          :people="schedule.people"
+          :disabled="saving"
+          @save="(list: MinistryRole[]) => saveRoles(item.name, list)"
+        />
+        <!-- the duties of the leader: an administrator hands them over when the leader cannot -->
+        <HandoverPanel
+          :roles="roles?.[item.name] ?? []"
+          :handover="handovers?.[item.name] ?? null"
+          :people="schedule.people"
+          :disabled="saving"
+          @ask="(toUid: string, until: string | null) => askHandover(item.name, toUid, until)"
+          @end="endHandover(item.name)"
+        />
+        <!-- the translations of the Bible that need a permission (the menu warns of them) -->
+        <v-switch
+          inset
+          :model-value="translations?.includes(item.name) ?? false"
+          :label="text.seeAllTranslations"
+          :disabled="saving"
+          color="secondary"
+          density="compact"
+          hide-details
+          @update:model-value="(on: boolean | null) => saveTranslations(item.name, Boolean(on))"
+        />
 
-    <!-- a ministry opens by a click: its roles and their people, its events and their coming days -->
-    <v-data-table
-      v-model:expanded="expanded"
-      :headers="headers"
-      :items="rows"
-      :loading="busy"
-      :items-per-page="-1"
-      :no-data-text="text.noMinistries"
-      item-value="name"
-      density="comfortable"
-      hover
-      hide-default-footer
-      class="ministries-table"
-      @click:row="
-        (_event: unknown, row: { internalItem: unknown; toggleExpand: (item: unknown) => void }) =>
-          row.toggleExpand(row.internalItem)
-      "
-    >
-      <template #[`item.name`]="{ item }">
-        <span class="ministry-name">{{ item.name }}</span>
-      </template>
-      <template #[`item.leaders`]="{ item }">
-        <span class="muted">{{ item.leaderNames.join(', ') }}</span>
-        <!-- a leader needs at least one deputy -->
-        <v-chip v-if="!item.hasDeputy" size="x-small" color="calendar-orange" variant="tonal" class="ml-1">
-          {{ text.noDeputy }}
-        </v-chip>
-      </template>
-      <template #[`item.events`]="{ item }">
-        <v-chip v-if="item.events.length" size="small" variant="tonal" color="secondary">{{
-          item.events.length
-        }}</v-chip>
-      </template>
+        <div class="d-flex align-center flex-wrap ga-2">
+          <p class="label flex-grow-1">{{ text.ministryEvents }}</p>
+          <v-btn
+            variant="tonal"
+            color="buttons"
+            size="small"
+            class="text-none"
+            prepend-icon="mdi-calendar-plus"
+            @click="addEvent(item.name)"
+          >
+            {{ calendar.addEvent }}
+          </v-btn>
+        </div>
+        <p v-if="!item.events.length" class="muted">{{ text.noMinistryEvents }}</p>
 
-      <template #expanded-row="{ columns, item }">
-        <tr class="details-row">
-          <td :colspan="columns.length">
-            <div class="details">
-              <!-- the name: changed in place, saved by the icon at its end (the events and the people keep up) -->
-              <v-text-field
-                :model-value="names[item.name] ?? item.name"
-                :label="text.itemName"
-                :disabled="saving"
-                :append-inner-icon="renamed(item.name) ? 'mdi-content-save-outline' : undefined"
-                density="compact"
-                hide-details
-                class="leaders"
-                @update:model-value="(value: string) => (names[item.name] = value)"
-                @click:append-inner="rename(item.name)"
-                @keydown.enter="rename(item.name)"
-              />
-              <!-- the leaders and their deputies: chosen here, in two fields -->
-              <TransferList
-                :model-value="peopleOf(item.name, 'lead')"
-                :items="personItems"
-                :right-label="text.leaders"
-                :disabled="saving"
-                class="mb-2"
-                @update:model-value="(uids: string[]) => setPeople(item.name, 'lead', uids)"
-              />
-              <TransferList
-                :model-value="peopleOf(item.name, 'deputy')"
-                :items="personItems"
-                :right-label="text.deputies"
-                :disabled="saving"
-                class="mb-2"
-                @update:model-value="(uids: string[]) => setPeople(item.name, 'deputy', uids)"
-              />
-              <!-- the other roles inside the ministry -->
-              <MinistryRolesEditor
-                :roles="(roles?.[item.name] ?? []).filter((role) => !role.lead && !role.deputy)"
-                :others="(roles?.[item.name] ?? []).filter((role) => role.lead || role.deputy)"
-                :people="schedule.people"
-                :disabled="saving"
-                @save="(list: MinistryRole[]) => saveRoles(item.name, list)"
-              />
-              <!-- the duties of the leader: an administrator hands them over when the leader cannot -->
-              <HandoverPanel
-                :roles="roles?.[item.name] ?? []"
-                :handover="handovers?.[item.name] ?? null"
-                :people="schedule.people"
-                :disabled="saving"
-                @ask="(toUid: string, until: string | null) => askHandover(item.name, toUid, until)"
-                @end="endHandover(item.name)"
-              />
-              <!-- the translations of the Bible that need a permission (the menu warns of them) -->
-              <v-switch
-                inset
-                :model-value="translations?.includes(item.name) ?? false"
-                :label="text.seeAllTranslations"
-                :disabled="saving"
-                color="secondary"
-                density="compact"
-                hide-details
-                @update:model-value="(on: boolean | null) => saveTranslations(item.name, Boolean(on))"
-              />
-
-              <div class="d-flex align-center flex-wrap ga-2">
-                <p class="label flex-grow-1">{{ text.ministryEvents }}</p>
-                <v-btn
-                  variant="tonal"
-                  color="buttons"
-                  size="small"
-                  class="text-none"
-                  prepend-icon="mdi-calendar-plus"
-                  @click="addEvent(item.name)"
+        <!-- an event: when, where, who leads it, who applies; its coming days and their people -->
+        <article v-for="event of item.events" :key="event.id" class="event">
+          <div class="d-flex align-start ga-2">
+            <div class="flex-grow-1">
+              <div class="event-name">{{ schedule.nameOf(event) }}</div>
+              <div class="facts">
+                <span
+                  ><v-icon icon="mdi-clock-outline" size="x-small" /> {{ scheduleText(event, locale) }}</span
                 >
-                  {{ calendar.addEvent }}
-                </v-btn>
-              </div>
-              <p v-if="!item.events.length" class="muted">{{ text.noMinistryEvents }}</p>
-
-              <!-- an event: when, where, who leads it, who applies; its coming days and their people -->
-              <article v-for="event of item.events" :key="event.id" class="event">
-                <div class="d-flex align-start ga-2">
-                  <div class="flex-grow-1">
-                    <div class="event-name">{{ schedule.nameOf(event) }}</div>
-                    <div class="facts">
-                      <span
-                        ><v-icon icon="mdi-clock-outline" size="x-small" />
-                        {{ scheduleText(event, locale) }}</span
-                      >
-                      <LocationLink v-if="event.location" :location="event.location" />
-                      <span>{{ calendar.responsible }}: {{ event.responsibleName }}</span>
-                      <span v-if="event.deputyName">{{ calendar.deputy }}: {{ event.deputyName }}</span>
-                      <span>{{ event.mode === 'open' ? applicantsText(event) : calendar.modeInvite }}</span>
-                    </div>
-                  </div>
-                  <ButtonTooltip
-                    v-if="schedule.manages(event)"
-                    icon="$editNote"
-                    :text="calendar.editEvent"
-                    color="buttons"
-                    @click="editEvent(event)"
-                  />
-                </div>
-                <div v-for="day of comingOf(event)" :key="day.day" class="day">
-                  <span class="day__date" :class="{ 'day__date--cancelled': day.cancelled }">
-                    {{ dayLabel(day.day) }} {{ day.time }}
-                  </span>
-                  <v-chip v-if="day.cancelled" size="x-small" color="delete" variant="tonal">
-                    {{ calendar.dayIsCancelled }}
-                  </v-chip>
-                  <template v-else>
-                    <v-chip size="x-small" variant="tonal" :color="day.issues.length ? 'delete' : 'primary'">
-                      {{ confirmedOf(day).length }} / {{ day.needed }}
-                    </v-chip>
-                    <span class="muted">{{
-                      confirmedOf(day)
-                        .map((member) => member.name)
-                        .join(', ')
-                    }}</span>
-                  </template>
-                </div>
-              </article>
-
-              <div class="d-flex justify-end">
-                <ConfirmButton
-                  icon="$unlink"
-                  :text="`${text.removeItem}: ${item.name}`"
-                  @confirm="saveMinistries(ministries.filter((entry) => entry !== item.name))"
-                />
+                <LocationLink v-if="event.location" :location="event.location" />
+                <span>{{ calendar.responsible }}: {{ event.responsibleName }}</span>
+                <span v-if="event.deputyName">{{ calendar.deputy }}: {{ event.deputyName }}</span>
+                <span>{{ event.mode === 'open' ? applicantsText(event) : calendar.modeInvite }}</span>
               </div>
             </div>
-          </td>
-        </tr>
-      </template>
-    </v-data-table>
+            <ButtonTooltip
+              v-if="schedule.manages(event)"
+              icon="$editNote"
+              :text="calendar.editEvent"
+              color="buttons"
+              @click="editEvent(event)"
+            />
+          </div>
+          <div v-for="day of comingOf(event)" :key="day.day" class="day">
+            <span class="day__date" :class="{ 'day__date--cancelled': day.cancelled }">
+              {{ dayLabel(day.day) }} {{ day.time }}
+            </span>
+            <v-chip v-if="day.cancelled" size="x-small" color="delete" variant="tonal">
+              {{ calendar.dayIsCancelled }}
+            </v-chip>
+            <template v-else>
+              <v-chip size="x-small" variant="tonal" :color="day.issues.length ? 'delete' : 'primary'">
+                {{ confirmedOf(day).length }} / {{ day.needed }}
+              </v-chip>
+              <span class="muted">{{
+                confirmedOf(day)
+                  .map((member) => member.name)
+                  .join(', ')
+              }}</span>
+            </template>
+          </div>
+        </article>
 
-    <v-text-field
-      v-model="newMinistry"
-      :label="text.newItem"
-      :disabled="saving"
-      append-inner-icon="mdi-plus-thick"
-      density="compact"
-      hide-details
-      class="mt-3 new-item"
-      @click:append-inner="add"
-      @keydown.enter="add"
-    />
+        <div class="d-flex justify-end">
+          <ConfirmButton
+            icon="$unlink"
+            :text="`${text.removeItem}: ${item.name}`"
+            @confirm="saveMinistries(ministries.filter((entry) => entry !== item.name))"
+          />
+        </div>
+      </div>
+    </template>
+
+    <template v-else>
+      <p class="hint">{{ text.ministriesTableHint }}</p>
+
+      <!-- a ministry opens by a click -->
+      <v-data-table
+        :headers="headers"
+        :items="rows"
+        :loading="busy"
+        :items-per-page="-1"
+        :no-data-text="text.noMinistries"
+        item-value="name"
+        density="comfortable"
+        hover
+        hide-default-footer
+        class="ministries-table"
+        @click:row="(_event: unknown, row: { item: { name: string } }) => (openName = row.item.name)"
+      >
+        <template #[`item.name`]="{ item }">
+          <span class="ministry-name">{{ item.name }}</span>
+        </template>
+        <template #[`item.leaders`]="{ item }">
+          <span class="muted">{{ item.leaderNames.join(', ') }}</span>
+          <!-- a leader needs at least one deputy -->
+          <v-chip v-if="!item.hasDeputy" size="x-small" color="calendar-orange" variant="tonal" class="ml-1">
+            {{ text.noDeputy }}
+          </v-chip>
+        </template>
+        <template #[`item.events`]="{ item }">
+          <v-chip v-if="item.events.length" size="small" variant="tonal" color="secondary">{{
+            item.events.length
+          }}</v-chip>
+        </template>
+      </v-data-table>
+
+      <v-text-field
+        v-model="newMinistry"
+        :label="text.newItem"
+        :disabled="saving"
+        append-inner-icon="mdi-plus-thick"
+        density="compact"
+        hide-details
+        class="mt-3 new-item"
+        @click:append-inner="add"
+        @keydown.enter="add"
+      />
+    </template>
 
     <EventDialog
       v-model="eventDialog"
@@ -201,6 +196,7 @@ import { useDisplay } from 'vuetify'
 
 import ButtonTooltip from '@/components/ButtonTooltip.vue'
 import ConfirmButton from '@/components/ConfirmButton.vue'
+import DetailHeader from '@/components/DetailHeader.vue'
 import TransferList from '@/components/TransferList.vue'
 import EventDialog from '@/components/calendar/EventDialog.vue'
 import InvitationsDialog from '@/components/calendar/InvitationsDialog.vue'
@@ -233,7 +229,8 @@ const { smAndDown: phone } = useDisplay()
 
 const locale = computed(() => ({ ua: 'uk', ru: 'ru', en: 'en' })[user.lang])
 
-const expanded = ref<string[]>([])
+/** the ministry open now; none: the table */
+const openName = ref<string | null>(null)
 const busy = ref(false)
 const saving = ref(false)
 const newMinistry = ref('')
@@ -255,7 +252,7 @@ const rename = (ministry: string) =>
       roles.value = { ...rest, [name]: list! }
     }
     delete names[ministry]
-    expanded.value = expanded.value.map((item) => (item === ministry ? name : item))
+    if (openName.value === ministry) openName.value = name
     await schedule.load()
   })
 
@@ -283,6 +280,7 @@ const rows = computed(() =>
     events: schedule.events.filter((event) => event.ministry === name)
   }))
 )
+const current = computed(() => rows.value.find((row) => row.name === openName.value) ?? null)
 
 /** the coming days of an event (up to five), as the calendar has them */
 const comingOf = (event: ScheduleEvent) =>
@@ -426,7 +424,7 @@ function openInvitations(event: ScheduleEvent) {
 </script>
 
 <style scoped>
-.ministries-table :deep(tbody tr:not(.details-row)) {
+.ministries-table :deep(tbody tr) {
   cursor: pointer;
 }
 
@@ -439,15 +437,10 @@ function openInvitations(event: ScheduleEvent) {
   font-size: 14px;
 }
 
-.details-row {
-  background: var(--app-light-blue);
-}
-
 .details {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 12px 4px;
 }
 
 .leaders {

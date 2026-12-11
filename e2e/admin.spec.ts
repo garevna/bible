@@ -280,7 +280,7 @@ test('the sections on the left; ministers get roles, the readers are shown on re
   ])
 
   await nav.getByText('Служителі').click()
-  const rows = page.locator('.users-table tbody tr:not(.details-row)')
+  const rows = page.locator('.users-table tbody tr')
   // the reader is hidden until asked for
   await expect(rows).toHaveCount(2)
   await page.getByLabel('Показати читачів').check()
@@ -304,9 +304,10 @@ test('the sections on the left; ministers get roles, the readers are shown on re
     .click()
   await expect(rows).toHaveCount(3)
 
-  // a row opens its details: the status, the name
+  // a row opens the person in the place of the table: the status, the name
   await rows.filter({ hasText: 'pastor@example.com' }).click()
-  const details = page.locator('.details-row')
+  const details = page.locator('.user-details')
+  await expect(page.locator('.users-table')).toHaveCount(0)
   await details.locator('.v-select', { hasText: 'Статус' }).click()
   // an administrator does not make a supervisor
   await expect(page.locator('.v-overlay--active .v-list-item', { hasText: 'Супервайзер' })).toHaveCount(0)
@@ -320,9 +321,11 @@ test('the sections on the left; ministers get roles, the readers are shown on re
     .poll(() => requests)
     .toContainEqual({ method: 'PUT', path: '/admin/users/pastor-uid', body: { name: 'Пастор Петро' } })
 
-  // the administrator's own role is not changed here
-  await rows.filter({ hasText: 'pastor@example.com' }).click()
+  // the arrow: back to the table, with the filters as they were
+  await page.getByRole('button', { name: 'До списку' }).click()
   await expect(details).toHaveCount(0)
+  await expect(rows).toHaveCount(3)
+  // the administrator's own role is not changed here
   await rows.filter({ hasText: 'це ви' }).click()
   await expect(details.locator('.v-select', { hasText: 'Статус' })).toHaveClass(/v-input--disabled/)
 })
@@ -331,19 +334,23 @@ test('statuses: four of them, their rights changed and saved together', async ({
   const requests = await fakeWorker(page, ['roles', 'users', 'directories'])
   await openDashboard(page)
 
-  const panels = page.locator('.role-panel')
-  await expect(panels).toHaveCount(4)
+  // a plain list: a click opens a status in its place, the arrow goes back
+  const rows = page.locator('.plain-row')
+  await expect(rows).toHaveCount(4)
   // an administrator adds or removes none; the supervisor has every right
   await expect(page.getByRole('button', { name: 'Додати статус' })).toHaveCount(0)
-  const supervisor = panels.filter({ hasText: 'Супервайзер' })
-  await supervisor.locator('.v-expansion-panel-title').click()
-  await expect(supervisor).toContainText('Супервайзер має всі права')
+  await rows.filter({ hasText: 'Супервайзер' }).click()
+  await expect(page.locator('.detail-head__title')).toHaveText('Супервайзер')
+  await expect(page.locator('.admin-section')).toContainText('Супервайзер має всі права')
+  await page.getByRole('button', { name: 'До списку' }).click()
 
-  const admin = panels.filter({ hasText: 'Адміністратор' })
-  await admin.locator('.v-expansion-panel-title').click()
-  await admin.getByLabel('Назва статусу').fill('Координатор')
-  await admin.getByLabel('Публікує нотатки й теми в Telegram-каналі').uncheck()
-  await admin.getByLabel('Розклад служінь').check()
+  await rows.filter({ hasText: 'Адміністратор' }).click()
+  await page.getByLabel('Назва статусу').fill('Координатор')
+  await page.getByLabel('Публікує нотатки й теми в Telegram-каналі').uncheck()
+  await page.getByLabel('Розклад служінь').check()
+  // the list shows the new name
+  await page.getByRole('button', { name: 'До списку' }).click()
+  await expect(rows.filter({ hasText: 'Координатор' })).toHaveCount(1)
 
   await expect(page.getByText('Є незбережені зміни')).toBeVisible()
   await page.getByRole('button', { name: 'Зберегти статуси' }).click()
@@ -381,13 +388,19 @@ test('a supervisor adds a status of their own with its rights; an administrator 
     })
   )
   await openDashboard(page)
+  // a new status opens at once, in the place of the list
   await page.getByRole('button', { name: 'Додати статус' }).click()
-  const panels = page.locator('.role-panel')
-  await expect(panels).toHaveCount(5)
-  // the new one comes before the servant
-  const fresh = panels.nth(2)
-  await fresh.getByLabel('Назва статусу').fill('Публікатор')
-  await fresh.getByLabel('Публікує нотатки й теми в Telegram-каналі').check()
+  await page.getByLabel('Назва статусу').fill('Публікатор')
+  await page.getByLabel('Публікує нотатки й теми в Telegram-каналі').check()
+  // back in the list: it comes before the servant
+  await page.getByRole('button', { name: 'До списку' }).click()
+  await expect(page.locator('.plain-row')).toHaveText([
+    'Супервайзер',
+    'Адміністратор',
+    'Публікатор',
+    'Служитель',
+    'Читач'
+  ])
   await page.getByRole('button', { name: 'Зберегти статуси' }).click()
   await expect
     .poll(() => requests.find((request) => request.path === '/admin/roles')?.body)
@@ -418,7 +431,8 @@ test('events of the calendar: the colors of the days, its filters, the types wit
 
   // a type whose pastor prepares notes
   await page.getByRole('button', { name: 'Додати тип' }).click()
-  const panel = page.locator('.type-panel').last()
+  // a new type opens at once, in the place of the list
+  const panel = page.locator('.type-details')
   await panel.getByLabel('Назва типу').fill('Причастя')
   await panel.getByLabel('Ролі однакові для всіх подій типу').check()
   const save = page.getByRole('button', { name: 'Зберегти типи подій' })
@@ -482,9 +496,10 @@ test('the lists of ministries and locations', async ({ page }) => {
       body: { items: ['Музичне служіння', 'Молитовне служіння', 'Дитяче служіння'] }
     })
 
-  // a ministry opens: its roles, its events and their coming days
+  // a ministry opens in the place of the table: its roles, its events and their coming days
   await page.locator('.ministries-table tbody tr', { hasText: 'Молитовне служіння' }).click()
-  const details = page.locator('.details-row')
+  const details = page.locator('.ministry-details')
+  await expect(page.locator('.detail-head__title')).toHaveText('Молитовне служіння')
   await expect(details.locator('.event')).toContainText('Ранкова молитва')
   await expect(details.locator('.event')).toContainText('Онлайн')
   await expect(details.locator('.day')).toContainText('1 / 2')
@@ -528,7 +543,8 @@ test('the lists of ministries and locations', async ({ page }) => {
       }
     })
   await page.keyboard.press('Escape')
-  // the leaders: the people of the roles that lead
+  // back to the table: the leaders are the people of the roles that lead
+  await page.getByRole('button', { name: 'До списку' }).click()
   await expect(
     page.locator('.ministries-table tbody tr', { hasText: 'Молитовне служіння' }).first()
   ).toContainText('Лідер')
@@ -748,6 +764,6 @@ test.describe('phone', () => {
       await wrapper.evaluate((element) => element.scrollWidth - element.clientWidth)
     ).toBeLessThanOrEqual(0)
     await table.locator('tbody tr', { hasText: 'Лідер' }).click()
-    await expect(table.locator('.details-row')).toBeVisible()
+    await expect(page.locator('.user-details')).toBeVisible()
   })
 })

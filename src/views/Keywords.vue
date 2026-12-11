@@ -47,25 +47,20 @@
 
     <!-- one keyword: its verses or its notes, in the place of the list; the arrow goes back -->
     <section v-if="current" class="keyword">
-      <div class="keyword__head">
-        <v-btn
-          icon="mdi-arrow-left"
-          variant="text"
-          size="small"
-          :aria-label="common.backToList"
-          @click="openId = null"
-        />
-        <h3 class="keyword__title">#{{ current._id }}</h3>
-        <span class="count">{{ countOf(current) }}</span>
-        <v-spacer />
-        <DeleteLinkedButton
-          :id="current._id"
-          :name="`#${current._id}`"
-          field="keywords"
-          :tooltip="text.deleteKeyword"
-          @confirm="remove(current)"
-        />
-      </div>
+      <DetailHeader :title="`#${current._id}`" @back="openId = null">
+        <template #after-title>
+          <span class="count">{{ countOf(current) }}</span>
+        </template>
+        <template #actions>
+          <DeleteLinkedButton
+            :id="current._id"
+            :name="`#${current._id}`"
+            field="keywords"
+            :tooltip="text.deleteKeyword"
+            @confirm="remove(current)"
+          />
+        </template>
+      </DetailHeader>
 
       <template v-if="mode === 'verses'">
         <p v-if="!content.listOfVerses.length" class="hint">{{ common.nothing }}</p>
@@ -95,13 +90,13 @@
     <!-- the keywords: a plain list; a click opens one -->
     <template v-else>
       <p v-if="!keywords.keywordList.length" class="hint">{{ common.noData }}</p>
-      <ul class="keyword-list">
+      <ul class="plain-list">
         <li v-for="keyword in sortedKeywords" :key="keyword._id">
-          <button type="button" class="keyword-row" @click="openId = keyword._id">
-            <span class="keyword-row__name">{{ keyword._id }}</span>
+          <button type="button" class="plain-row" @click="openId = keyword._id">
+            <span>{{ keyword._id }}</span>
             <span class="count">{{ countOf(keyword) }}</span>
             <v-spacer />
-            <v-icon icon="mdi-chevron-right" size="small" class="keyword-row__arrow" />
+            <v-icon icon="mdi-chevron-right" size="small" class="plain-row__arrow" />
           </button>
         </li>
       </ul>
@@ -116,6 +111,7 @@ import { storeToRefs } from 'pinia'
 import CopyVerseButton from '@/components/CopyVerseButton.vue'
 import ButtonTooltip from '@/components/ButtonTooltip.vue'
 import DeleteLinkedButton from '@/components/DeleteLinkedButton.vue'
+import DetailHeader from '@/components/DetailHeader.vue'
 import CreateNote from '@/components/notes/CreateNote.vue'
 import Note from '@/components/notes/Note.vue'
 import AddVerses from '@/components/selectors/AddVerses.vue'
@@ -196,57 +192,6 @@ async function remove(keyword: Keyword) {
 
 .mode--on {
   color: rgb(var(--v-theme-secondary));
-  font-weight: 600;
-}
-
-.keyword-list {
-  list-style: none;
-  padding: 0;
-}
-
-.keyword-list li + li {
-  border-top: solid 1px var(--app-border-light);
-}
-
-.keyword-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 12px 8px;
-  font-size: 16px;
-  text-align: left;
-  border-radius: var(--app-radius);
-}
-
-.keyword-row:hover {
-  background: rgba(var(--v-theme-secondary), 0.06);
-}
-
-.keyword-row__arrow {
-  color: var(--app-text-muted);
-}
-
-.count {
-  min-width: 24px;
-  padding: 0 8px;
-  border-radius: 12px;
-  background: rgba(var(--v-theme-secondary), 0.12);
-  color: rgb(var(--v-theme-secondary));
-  font-size: 12px;
-  line-height: 20px;
-  text-align: center;
-}
-
-.keyword__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px -8px;
-}
-
-.keyword__title {
-  font-size: 18px;
   font-weight: 600;
 }
 
