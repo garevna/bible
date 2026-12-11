@@ -1,7 +1,7 @@
 <template>
   <div class="page mx-auto" style="max-width: 1008px">
-    <!-- two items: the testament on the left, the translation on the right -->
-    <div class="bible-row d-flex align-center justify-space-between ga-2 my-2">
+    <!-- the testament (the translation is in the green tab above) -->
+    <div class="bible-row d-flex align-center my-2">
       <div class="d-flex align-center">
         <v-btn
           variant="text"
@@ -9,7 +9,7 @@
           class="px-2"
           @click="content.resetBook()"
         >
-          <small>{{ covenantLabels[0] }}</small>
+          <small>{{ covenantTitles[0] }}</small>
         </v-btn>
         <v-switch
           :model-value="content.covenantIndex === 1"
@@ -27,10 +27,9 @@
           class="px-2"
           @click="content.resetBook()"
         >
-          <small>{{ covenantLabels[1] }}</small>
+          <small>{{ covenantTitles[1] }}</small>
         </v-btn>
       </div>
-      <TranslationPicker />
     </div>
 
     <Book v-if="content.bookIndex !== null" />
@@ -54,10 +53,7 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 
-import { useDisplay } from 'vuetify'
-
 import Book from '@/components/bible/Book.vue'
-import TranslationPicker from '@/components/bible/TranslationPicker.vue'
 import { useContentStore } from '@/stores/content'
 import { useLanguageStore } from '@/stores/language'
 
@@ -67,12 +63,6 @@ const { common } = storeToRefs(useLanguageStore())
 /** titles from the translation file, or the UI language ones until the file is loaded */
 const covenantTitles = computed(() =>
   content.covenantNames.length === 2 ? content.covenantNames : common.value.covenantNames
-)
-
-/** a phone: «Старий» and «Новий», so the translation fits in the same row */
-const { xs } = useDisplay()
-const covenantLabels = computed(() =>
-  xs.value ? covenantTitles.value.map((title) => title.split(' ')[0]) : covenantTitles.value
 )
 
 const covenantBooks = computed(() => content.books?.[content.covenantIndex] ?? [])

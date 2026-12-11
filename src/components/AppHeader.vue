@@ -88,7 +88,11 @@
 
     <v-progress-linear :active="app.progress" indeterminate absolute location="bottom" color="warning" />
 
-    <h4 class="view-title bg-primary" :class="{ 'view-title--low': low }">
+    <!-- the page of the Bible: the tab is the translation read, and chooses another -->
+    <div v-if="onBible" class="view-title view-title--picker bg-primary" :class="{ 'view-title--low': low }">
+      <TranslationPicker tab />
+    </div>
+    <h4 v-else class="view-title bg-primary" :class="{ 'view-title--low': low }">
       <!-- the icon of the page: the same as the button that opens it -->
       <v-icon v-if="icon" :icon="icon" size="small" class="view-title__icon" />
       {{ title }}
@@ -103,6 +107,7 @@ import { useDisplay } from 'vuetify'
 
 import langFallbackIcon from '@/assets/lang.svg'
 import logo from '@/assets/logo.png'
+import TranslationPicker from '@/components/bible/TranslationPicker.vue'
 import User from '@/components/user/User.vue'
 // import ButtonTooltip from '@/components/ButtonTooltip.vue'
 import { footerMenu, langMenuItems } from '@/configs'
@@ -123,6 +128,9 @@ const { height } = useDisplay()
 const low = computed(() => height.value < 500)
 
 const short = computed(() => app.viewportWidth < 600)
+
+/** the Bible read: the footer says the page, the tab says the translation */
+const onBible = computed(() => !app.page || app.page === 'bible')
 
 const title = computed(() => {
   const page = (app.page ?? 'bible') as keyof typeof pages.value
@@ -182,6 +190,21 @@ const langIcon = computed(
   padding: 2px 16px 4px;
   border-radius: 0 0 8px 8px;
   font-size: 14px;
+}
+
+/* the tab of the translation: the button fills it, 40px high to be pressed easily */
+.view-title.view-title--picker {
+  padding: 8px 8px 0;
+}
+
+@media (max-width: 700px) {
+  .view-title.view-title--picker {
+    padding: 0 8px;
+  }
+}
+
+.view-title.view-title--picker.view-title--low {
+  padding: 0 8px;
 }
 
 .view-title__icon {

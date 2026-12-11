@@ -63,7 +63,9 @@ test.describe('reading the Bible', () => {
   test('switches the interface language', async ({ page }) => {
     await page.getByRole('button', { name: 'мова' }).click()
     await page.locator('.v-list-item', { hasText: 'англійська' }).click()
-    await expect(page.locator('.view-title')).toHaveText('Bible')
+    // the words of the page in English; the tab of the Bible page holds the translation, not the title
+    await expect(page.locator('.chapter-button')).toContainText('Chapter 1')
+    await expect(page.locator('.view-title')).toContainText('Куліш')
   })
 
   test('switches the translation', async ({ page }) => {

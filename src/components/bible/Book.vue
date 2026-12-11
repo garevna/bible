@@ -1,10 +1,12 @@
 <template>
   <div ref="book" class="mx-auto" style="max-width: 960px">
-    <!-- two items: back to the books with the title of this one, and the chapter -->
-    <div class="d-flex align-center justify-space-between ga-2">
+    <!--
+      two items: back to the books with the title of this one, and the chapter;
+      a phone: the chapter below the title, so a long title has the whole width
+    -->
+    <div class="book-head d-flex flex-wrap align-center justify-space-between ga-2">
       <div class="d-flex align-center ga-2 book-title">
         <v-btn icon="$back" variant="text" color="secondary" @click="content.resetBook()" />
-        <v-icon size="large" color="secondary">mdi-book-open-variant</v-icon>
         <h3 class="text-secondary">{{ content.bookTitle }}</h3>
       </div>
 
@@ -93,6 +95,17 @@ function choose(number: number) {
 /* a long title wraps, the chapter keeps its place on the right */
 .book-title {
   min-width: 0;
+}
+
+/* a phone: the title takes the row, the chapter goes below it, under the title (past the arrow) */
+@media (max-width: 599px) {
+  .book-title {
+    width: 100%;
+  }
+
+  .book-head .chapter-button {
+    margin-left: 56px;
+  }
 }
 
 .chapters-card {

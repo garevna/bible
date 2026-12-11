@@ -1,12 +1,14 @@
 <template>
   <!-- the translation read now: the flag of its language and its short name; a click lists them by language -->
-  <v-menu location="bottom end">
+  <v-menu :location="tab ? 'bottom center' : 'bottom end'">
     <template #activator="{ props: menu }">
       <v-btn
         v-bind="menu"
-        variant="tonal"
-        color="buttons"
+        :variant="tab ? 'text' : 'tonal'"
+        :color="tab ? 'white' : 'buttons'"
+        :height="tab ? 40 : undefined"
         class="text-none translation-picker"
+        :class="{ 'translation-picker--tab': tab }"
         :aria-label="`${header.translationMenu}: ${current?.text[user.lang] ?? ''}`"
         :title="current?.text[user.lang]"
       >
@@ -64,7 +66,11 @@ import { useLanguageStore } from '@/stores/language'
 import { useUserStore } from '@/stores/user'
 import type { Lang } from '@/types'
 
-/** The translation of the Bible: on the page of the Bible and in the search */
+/**
+ * The translation of the Bible: in the green tab of the page of the Bible (tab), and in the search
+ */
+defineProps<{ tab?: boolean }>()
+
 const content = useContentStore()
 const user = useUserStore()
 const { header } = storeToRefs(useLanguageStore())
@@ -96,6 +102,12 @@ const groups = computed(() =>
 
 .translation-list :deep(.v-list-item__spacer) {
   width: 12px !important;
+}
+
+.translation-picker--tab {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: normal;
 }
 
 .flag {
